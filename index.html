@@ -793,9 +793,10 @@ function bfOrbitPos(sec){
   const early = sec < INTRO ? Math.max(0, (INTRO-sec)/INTRO) : 0;
   const orbit = phase*bf.orbitBoost - TAU*1.3*Math.pow(early,1.6);
   const height = 1.75 + 0.28*Math.sin(2*phase+0.6) + 0.10*Math.sin(5*phase);
-  return [2.62*Math.sin(orbit) - 5.0*Math.pow(early,7),
+  // front arc only: never passes through or behind the bouquet
+  return [2.95*Math.sin(orbit) - 5.0*Math.pow(early,7),
           height - 6.6*Math.pow(early,1.4) + 0.55,
-          (2.15 + 0.5*early)*Math.cos(orbit)];
+          2.05 + 0.85*Math.cos(orbit) + 0.5*early];
 }
 const easeIO = u => u*u*(3-2*u);
 function bfFlyTo(to, dur, mode, now){
@@ -817,9 +818,10 @@ function bfUpdate(now, sec){
              bf.mode === 'deliver' || bf.mode === 'return'){
     const u = clamp((t - bf.t0)/bf.dur, 0, 1), e = easeIO(u);
     const arc = Math.sin(Math.PI*u) * (bf.mode === 'deliver' ? 0.55 : 0.38);
+    const bow = Math.sin(Math.PI*u) * (bf.mode === 'deliver' ? 0.25 : 1.0);
     bf.pos = [lerp(bf.from[0], bf.to[0], e),
               lerp(bf.from[1], bf.to[1], e) + arc,
-              lerp(bf.from[2], bf.to[2], e)];
+              lerp(bf.from[2], bf.to[2], e) + bow];
     bf.flapRate = 1.25;
     if (u >= 1){
       if (bf.mode === 'landGo'){ bf.mode = 'landed'; bf.t0 = t; }
