@@ -1000,8 +1000,8 @@ function drawSky(now, introT){
   skyCtx.fillStyle = '#000';
   skyCtx.fillRect(0,0,W,H);
   const glow = sstep(0, 1.5, Math.min(1.5, introT*4));
-  const R = W*0.082;
-  const mx = W*0.135, my = H*0.115 + (1-glow)*H*0.03;
+  const R = W*0.066;
+  const mx = W*0.115, my = H*0.082 + (1-glow)*H*0.025;
   // halo
   let grad = skyCtx.createRadialGradient(mx,my,R*0.85, mx,my,R*2.6);
   grad.addColorStop(0, 'rgba(226,150,160,'+(0.16*glow).toFixed(3)+')');
