@@ -57,17 +57,14 @@
   @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
   #fx { position:fixed; inset:0; pointer-events:none; }
   #petalMsg {
-    position:fixed; left:50%; bottom:27%; transform:translate(-50%,14px) scale(.92);
-    width:min(58vw,232px); padding:11px 14px; text-align:center; white-space:normal; box-sizing:border-box; text-align:center; direction:rtl;
-    color:#ffe3e8; font-size:15px; line-height:1.75; pointer-events:none;
-    background:radial-gradient(ellipse at 50% 30%, rgba(255,112,146,.20), rgba(20,4,10,.72) 75%);
-    border:1px solid rgba(255,150,170,.35);
-    border-radius:8px 42px 8px 42px;
-    box-shadow:0 0 34px rgba(255,112,146,.35), inset 0 0 24px rgba(255,112,146,.18);
-    opacity:0; transition:opacity .55s ease, transform .55s cubic-bezier(.2,1.4,.3,1);
-    text-shadow:0 0 12px rgba(255,112,146,.6);
+    position:fixed; left:50%; top:56%; transform:translate(-50%,-50%);
+    width:min(52vw,210px); text-align:center; white-space:normal; box-sizing:border-box; direction:rtl;
+    color:#fff5f7; font-size:16px; font-weight:700; line-height:1.8; pointer-events:none;
+    background:none; border:none; box-shadow:none;
+    opacity:0; transition:opacity .55s ease;
+    text-shadow:0 1px 3px rgba(120,10,40,.95), 0 0 14px rgba(255,112,146,.75);
   }
-  #petalMsg.show { opacity:1; transform:translate(-50%,0) scale(1); }
+  #petalMsg.show { opacity:1; }
 </style>
 </head>
 <body>
@@ -1089,6 +1086,67 @@ let butterflyScreen = { x: -999, y: -999, r: 44 };
 let trailTick = 0;
 function fxFrame(now){
   fxCtx.clearRect(0,0,fx.width,fx.height);
+  if (bf.carry && butterflyScreen.x > 0){
+    const cx = butterflyScreen.x, top = butterflyScreen.y + butterflyScreen.r*0.42;
+    const scale = bf.mode === 'present' ? 1 : 0.55;
+    const pw = innerWidth*0.26*scale, ph = innerHeight*0.225*scale;
+    const sway = Math.sin(now/420)*pw*0.03;
+    fxCtx.save();
+    // legs gripping the petal
+    fxCtx.strokeStyle = 'rgba(30,26,44,.95)';
+    fxCtx.lineWidth = 2.2*scale+0.6; fxCtx.lineCap = 'round';
+    for (const sgn of [1,-1]){
+      fxCtx.beginPath();
+      fxCtx.moveTo(cx + sgn*pw*0.10, butterflyScreen.y + butterflyScreen.r*0.18);
+      fxCtx.quadraticCurveTo(cx + sgn*pw*0.22, top - ph*0.06,
+                             cx + sway + sgn*pw*0.16, top + ph*0.05);
+      fxCtx.stroke();
+    }
+    // petal body: tulip petal silhouette
+    const path = new Path2D();
+    path.moveTo(cx+sway, top);
+    path.bezierCurveTo(cx+sway+pw*0.62, top+ph*0.10, cx+sway+pw*0.55, top+ph*0.62,
+                       cx+sway, top+ph);
+    path.bezierCurveTo(cx+sway-pw*0.55, top+ph*0.62, cx+sway-pw*0.62, top+ph*0.10,
+                       cx+sway, top);
+    const grad = fxCtx.createLinearGradient(cx, top, cx, top+ph);
+    grad.addColorStop(0, '#c21847');
+    grad.addColorStop(0.45, '#e8436f');
+    grad.addColorStop(1, '#ff8fab');
+    fxCtx.fillStyle = grad;
+    fxCtx.shadowColor = 'rgba(255,112,146,.55)';
+    fxCtx.shadowBlur = 26*scale;
+    fxCtx.fill(path);
+    fxCtx.shadowBlur = 0;
+    fxCtx.clip(path);
+    // code glyphs inside, same as the flowers
+    fxCtx.font = '700 ' + Math.max(7, pw*0.052) + 'px ui-monospace, monospace';
+    const word = 'tulip{bloom()}petal';
+    let idx = 0;
+    for (let y = top+8; y < top+ph; y += pw*0.062){
+      for (let x = cx-pw*0.6; x < cx+pw*0.6; x += pw*0.045, idx++){
+        const u = (y-top)/ph;
+        fxCtx.fillStyle = 'rgba(255,205,218,' + (0.16+0.30*u).toFixed(3) + ')';
+        fxCtx.fillText(word[idx % word.length], x+sway*u, y);
+      }
+    }
+    // centre vein + edge shade
+    const vein = fxCtx.createLinearGradient(cx-pw*0.5,0,cx+pw*0.5,0);
+    vein.addColorStop(0,'rgba(120,8,42,.45)');
+    vein.addColorStop(0.5,'rgba(255,220,228,.20)');
+    vein.addColorStop(1,'rgba(120,8,42,.45)');
+    fxCtx.fillStyle = vein;
+    fxCtx.fillRect(cx-pw*0.65, top, pw*1.3, ph);
+    fxCtx.restore();
+    if (bf.mode === 'present'){
+      petalMsg.style.left = (cx+sway) + 'px';
+      petalMsg.style.top = (top + ph*0.46) + 'px';
+    }
+  }
+  if (petalMsg.classList.contains('show') && bf.mode === 'present'){
+    petalMsg.style.left = butterflyScreen.x + 'px';
+    petalMsg.style.top = (butterflyScreen.y + innerHeight*0.155) + 'px';
+  }
   if (butterflyScreen.x > 0 && ++trailTick % 2 === 0){
     particles.push({ x: butterflyScreen.x + (Math.random()-0.5)*22,
       y: butterflyScreen.y + 8 + Math.random()*14,
@@ -1371,27 +1429,6 @@ function frame(now){
     for (const b of butterflyBody){
       const p = place(b.p[0], b.p[1], b.p[2]);
       emit(p[0],p[1],p[2], 0,1,0, b.c[0],b.c[1],b.c[2], WING_M, 0.1);
-    }
-    if (bf.carry){
-      const grow = bf.mode === 'present' ? 1.65 : 0.95;
-      const swayP = Math.sin(seconds*2.4)*0.05;
-      for (let i = 0; i <= 30; i++){
-        const u = i/30;                       // 0 base -> 1 tip
-        const width = 0.30*grow*Math.pow(Math.sin(Math.PI*(0.12+0.80*u)), 0.8);
-        const notch = u > 0.93 ? (u-0.93)/0.07*0.10*grow : 0;
-        for (let j = -6; j <= 6; j++){
-          const v = j/6;
-          if (Math.abs(v) < notch && u > 0.93) continue;
-          const lx = v*width + swayP*u;
-          const ly = -0.20 - u*0.62*grow;
-          const lz = 0.12 + (1-v*v)*0.10*grow*Math.sin(Math.PI*u) - Math.abs(v)*0.05*grow;
-          const p = place(lx, ly, lz);
-          let c = mixc([255,214,222], PETAL_PINK, 0.25 + 0.65*u);
-          c = mixc(c, PETAL_DEEP, 0.45*Math.exp(-Math.pow(v/0.16,2))*Math.sin(Math.PI*u));
-          c = mixc(c, [255,240,244], 0.35*Math.exp(-Math.pow((Math.abs(v)-0.55)/0.18,2)));
-          emit(p[0],p[1],p[2], 0,0.35,0.94, c[0],c[1],c[2], PETAL_M, 0.55);
-        }
-      }
     }
     const vx = V[0][0]*where[0] + V[0][2]*where[2];
     const vy = V[1][0]*where[0] + V[1][1]*where[1] + V[1][2]*where[2];
