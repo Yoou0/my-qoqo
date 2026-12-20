@@ -8,7 +8,9 @@
 <meta property="og:title" content="my qoqo">
 <meta property="og:type" content="website">
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+  canvas { outline:none; }
   html, body { height:100%; overflow:hidden; }
   body {
     background:#000;
@@ -894,6 +896,12 @@ const skyDust = Array.from({length: 150}, () => ({
   x: Math.random(), y: Math.random(), r: 0.45 + 1.25*Math.pow(Math.random(),3.5),
   drift: (Math.random()-0.5)*0.004, rise: 0.002 + Math.random()*0.006,
   phase: Math.random()*TAU, light: 0.45 + Math.random()*0.55 }));
+const moonCraters = [
+  {x:-0.35,y:-0.30,r:0.16},{x:0.18,y:-0.48,r:0.11},{x:0.42,y:0.05,r:0.14},
+  {x:-0.10,y:0.28,r:0.19},{x:0.30,y:0.45,r:0.10},{x:-0.52,y:0.18,r:0.09},
+  {x:0.05,y:-0.12,r:0.08},{x:-0.28,y:0.55,r:0.11},{x:0.55,y:-0.35,r:0.08},
+  {x:-0.05,y:-0.62,r:0.09},{x:0.62,y:0.38,r:0.07},{x:-0.62,y:-0.45,r:0.07}
+];
 const moonSeas = Array.from({length: 26}, () => ({
   x: (Math.random()*2-1)*0.72, y: (Math.random()*2-1)*0.72,
   r: 0.10 + Math.random()*0.30, a: 0.10 + Math.random()*0.22 }));
@@ -907,8 +915,8 @@ function drawSky(now, introT){
   skyCtx.fillStyle = '#000';
   skyCtx.fillRect(0,0,W,H);
   const glow = sstep(0, 1.5, Math.min(1.5, introT*4));
-  const R = W*0.115;
-  const mx = W*0.17, my = H*0.155 + (1-glow)*H*0.035;
+  const R = W*0.082;
+  const mx = W*0.135, my = H*0.115 + (1-glow)*H*0.03;
   // halo
   let grad = skyCtx.createRadialGradient(mx,my,R*0.85, mx,my,R*2.6);
   grad.addColorStop(0, 'rgba(226,150,160,'+(0.16*glow).toFixed(3)+')');
@@ -916,37 +924,41 @@ function drawSky(now, introT){
   grad.addColorStop(1, 'rgba(226,150,160,0)');
   skyCtx.fillStyle = grad;
   skyCtx.fillRect(0,0,W,H);
-  // moon disc with seas, written in moonlight code
-  skyCtx.save();
-  skyCtx.beginPath(); skyCtx.arc(mx,my,R,0,TAU); skyCtx.clip();
-  grad = skyCtx.createRadialGradient(mx-R*0.35,my-R*0.35,R*0.1, mx,my,R*1.15);
-  grad.addColorStop(0, 'rgba(255,226,210,'+(0.40*glow).toFixed(3)+')');
-  grad.addColorStop(0.65, 'rgba(240,196,186,'+(0.34*glow).toFixed(3)+')');
-  grad.addColorStop(1, 'rgba(196,146,152,'+(0.28*glow).toFixed(3)+')');
-  skyCtx.fillStyle = grad;
-  skyCtx.fillRect(mx-R,my-R,R*2,R*2);
-  for (const sea of moonSeas){
-    if (sea.x*sea.x + sea.y*sea.y > 0.72) continue;
-    const sg = skyCtx.createRadialGradient(mx+sea.x*R,my+sea.y*R,0,
-                                           mx+sea.x*R,my+sea.y*R,sea.r*R);
-    sg.addColorStop(0,'rgba(158,104,124,'+(sea.a*glow).toFixed(3)+')');
-    sg.addColorStop(1,'rgba(158,104,124,0)');
-    skyCtx.fillStyle = sg;
-    skyCtx.fillRect(mx-R,my-R,R*2,R*2);
+  // moon built from code glyphs: limb shading, maria seas, craters
+  {
+    const cell = Math.max(5, R/13);
+    const word = 'moonlight';
+    skyCtx.font = '700 ' + Math.round(cell*1.15) + 'px ui-monospace, monospace';
+    skyCtx.textBaseline = 'middle';
+    let idx = 0;
+    for (let gy = -R; gy <= R; gy += cell){
+      for (let gx = -R; gx <= R; gx += cell*0.82, idx++){
+        const nx = gx/R, ny = gy/R, d2 = nx*nx + ny*ny;
+        if (d2 > 1) continue;
+        const nz = Math.sqrt(1 - d2);
+        let light = 0.48 + 0.52*nz;
+        light *= 0.82 + 0.18*(0.5 - nx*0.5);
+        for (const sea of moonSeas){
+          const dx = nx-sea.x, dy = ny-sea.y;
+          const dd = Math.sqrt(dx*dx+dy*dy);
+          if (dd < sea.r) light *= 1 - sea.a*1.9*(1-dd/sea.r);
+        }
+        for (const cr of moonCraters){
+          const dx = nx-cr.x, dy = ny-cr.y;
+          const dd = Math.sqrt(dx*dx+dy*dy);
+          if (dd < cr.r) light *= 0.72 + 0.28*(dd/cr.r);
+          else if (dd < cr.r*1.35) light *= 1.14;
+        }
+        const a = Math.min(1, light*1.25) * glow;
+        if (a < 0.03) continue;
+        const warm = Math.round(232*light+18), mid = Math.round(198*light+14),
+              low = Math.round(188*light+16);
+        skyCtx.fillStyle = 'rgba(' + warm + ',' + mid + ',' + low + ',' + a.toFixed(3) + ')';
+        skyCtx.fillText(word[idx % word.length], mx+gx, my+gy);
+      }
+    }
+    skyCtx.textBaseline = 'alphabetic';
   }
-  skyCtx.font = '700 9px ui-monospace, monospace';
-  skyCtx.fillStyle = 'rgba(120,70,92,'+(0.10*glow).toFixed(3)+')';
-  const word = 'moonlight';
-  for (let row = 0, y = my-R+8; y < my+R; y += 11, row++){
-    let line = '';
-    for (let i = 0; i < 46; i++) line += word[(i+row*3) % word.length];
-    skyCtx.fillText(line, mx-R+((row*17)%23), y);
-  }
-  // rim light top-left
-  skyCtx.strokeStyle = 'rgba(255,236,226,'+(0.35*glow).toFixed(3)+')';
-  skyCtx.lineWidth = 1.6;
-  skyCtx.beginPath(); skyCtx.arc(mx,my,R-1,Math.PI*0.85,Math.PI*1.75); skyCtx.stroke();
-  skyCtx.restore();
   // sparkles: sharp pulse, warm white, four-point stars
   const turn = (t % LOOP)/LOOP;
   for (const sp of sparkles){
@@ -1110,7 +1122,6 @@ canvas.addEventListener('pointerdown', e => {
   });
   if (best >= 0){
     const th = tulipHeads[best];
-    popItem = th.item; popHead = th; popTarget = 1;
     setTimeout(() => { if (popTarget === 1) popTarget = 0; }, 900);
     bf.flower = best;
     visitedFlowers.add(best);
