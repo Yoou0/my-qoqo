@@ -58,8 +58,8 @@
   #fx { position:fixed; inset:0; pointer-events:none; }
   #petalMsg {
     position:fixed; left:50%; top:56%; transform:translate(-50%,-50%);
-    width:min(52vw,210px); text-align:center; white-space:normal; box-sizing:border-box; direction:rtl;
-    color:#fff5f7; font-size:16px; font-weight:700; line-height:1.8; pointer-events:none;
+    width:min(46vw,190px); text-align:center; font-family:ui-monospace,Menlo,Consolas,monospace; letter-spacing:.01em; white-space:normal; box-sizing:border-box; direction:rtl;
+    color:#fff5f7; font-size:15px; font-weight:700; line-height:1.85; pointer-events:none;
     background:none; border:none; box-shadow:none;
     opacity:0; transition:opacity .55s ease;
     text-shadow:0 1px 3px rgba(120,10,40,.95), 0 0 14px rgba(255,112,146,.75);
@@ -1084,68 +1084,67 @@ function burst(x, y, n){
 }
 let butterflyScreen = { x: -999, y: -999, r: 44 };
 let trailTick = 0;
+let petalSprite = null;
+function makePetalSprite(){
+  const W = 720, H = 446;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const path = new Path2D();
+  path.moveTo(W/2, 6);
+  path.bezierCurveTo(W*0.98, H*0.16, W*0.92, H*0.72, W/2, H-6);
+  path.bezierCurveTo(W*0.08, H*0.72, W*0.02, H*0.16, W/2, 6);
+  ctx.clip(path);
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'rgba(160,14,52,.92)');
+  grad.addColorStop(0.5,'rgba(216,44,92,.92)');
+  grad.addColorStop(1,'rgba(255,130,165,.92)');
+  ctx.fillStyle = grad; ctx.fillRect(0,0,W,H);
+  // glyph texture exactly like the bouquet flowers
+  ctx.font = '700 17px ui-monospace, monospace';
+  const word = 'tulip{bloom()}petal';
+  let idx = 0;
+  for (let y = 16; y < H; y += 19){
+    for (let x = 4; x < W; x += 13, idx++){
+      const u = y/H, v = Math.abs(x/W-0.5)*2;
+      const light = 0.25 + 0.55*u - 0.25*v*v;
+      ctx.fillStyle = 'rgba(255,' + Math.round(190+50*light) + ',' +
+                      Math.round(205+40*light) + ',' + (0.35+0.5*light).toFixed(3) + ')';
+      ctx.fillText(word[idx % word.length], x, y);
+    }
+  }
+  const vein = ctx.createLinearGradient(0,0,W,0);
+  vein.addColorStop(0,'rgba(110,6,38,.55)');
+  vein.addColorStop(0.5,'rgba(255,225,232,.16)');
+  vein.addColorStop(1,'rgba(110,6,38,.55)');
+  ctx.fillStyle = vein; ctx.fillRect(0,0,W,H);
+  return c;
+}
 function fxFrame(now){
   fxCtx.clearRect(0,0,fx.width,fx.height);
   if (bf.carry && butterflyScreen.x > 0){
-    const cx = butterflyScreen.x, top = butterflyScreen.y + butterflyScreen.r*0.42;
+    if (!petalSprite) petalSprite = makePetalSprite();
+    const cx = butterflyScreen.x, top = butterflyScreen.y + butterflyScreen.r*0.40;
     const scale = bf.mode === 'present' ? 1 : 0.55;
-    const pw = innerWidth*0.26*scale, ph = innerHeight*0.225*scale;
-    const sway = Math.sin(now/420)*pw*0.03;
+    const pw = innerWidth*0.46*scale, ph = pw*0.62;
+    const sway = Math.sin(now/420)*pw*0.02;
     fxCtx.save();
-    // legs gripping the petal
     fxCtx.strokeStyle = 'rgba(30,26,44,.95)';
     fxCtx.lineWidth = 2.2*scale+0.6; fxCtx.lineCap = 'round';
     for (const sgn of [1,-1]){
       fxCtx.beginPath();
-      fxCtx.moveTo(cx + sgn*pw*0.10, butterflyScreen.y + butterflyScreen.r*0.18);
-      fxCtx.quadraticCurveTo(cx + sgn*pw*0.22, top - ph*0.06,
-                             cx + sway + sgn*pw*0.16, top + ph*0.05);
+      fxCtx.moveTo(cx + sgn*pw*0.07, butterflyScreen.y + butterflyScreen.r*0.16);
+      fxCtx.quadraticCurveTo(cx + sgn*pw*0.16, top - ph*0.05,
+                             cx + sway + sgn*pw*0.13, top + ph*0.10);
       fxCtx.stroke();
     }
-    // petal body: tulip petal silhouette
-    const path = new Path2D();
-    path.moveTo(cx+sway, top);
-    path.bezierCurveTo(cx+sway+pw*0.62, top+ph*0.10, cx+sway+pw*0.55, top+ph*0.62,
-                       cx+sway, top+ph);
-    path.bezierCurveTo(cx+sway-pw*0.55, top+ph*0.62, cx+sway-pw*0.62, top+ph*0.10,
-                       cx+sway, top);
-    const grad = fxCtx.createLinearGradient(cx, top, cx, top+ph);
-    grad.addColorStop(0, '#c21847');
-    grad.addColorStop(0.45, '#e8436f');
-    grad.addColorStop(1, '#ff8fab');
-    fxCtx.fillStyle = grad;
-    fxCtx.shadowColor = 'rgba(255,112,146,.55)';
-    fxCtx.shadowBlur = 26*scale;
-    fxCtx.fill(path);
-    fxCtx.shadowBlur = 0;
-    fxCtx.clip(path);
-    // code glyphs inside, same as the flowers
-    fxCtx.font = '700 ' + Math.max(7, pw*0.052) + 'px ui-monospace, monospace';
-    const word = 'tulip{bloom()}petal';
-    let idx = 0;
-    for (let y = top+8; y < top+ph; y += pw*0.062){
-      for (let x = cx-pw*0.6; x < cx+pw*0.6; x += pw*0.045, idx++){
-        const u = (y-top)/ph;
-        fxCtx.fillStyle = 'rgba(255,205,218,' + (0.16+0.30*u).toFixed(3) + ')';
-        fxCtx.fillText(word[idx % word.length], x+sway*u, y);
-      }
-    }
-    // centre vein + edge shade
-    const vein = fxCtx.createLinearGradient(cx-pw*0.5,0,cx+pw*0.5,0);
-    vein.addColorStop(0,'rgba(120,8,42,.45)');
-    vein.addColorStop(0.5,'rgba(255,220,228,.20)');
-    vein.addColorStop(1,'rgba(120,8,42,.45)');
-    fxCtx.fillStyle = vein;
-    fxCtx.fillRect(cx-pw*0.65, top, pw*1.3, ph);
+    fxCtx.shadowColor = 'rgba(255,112,146,.5)';
+    fxCtx.shadowBlur = 22*scale;
+    fxCtx.drawImage(petalSprite, cx+sway-pw/2, top, pw, ph);
     fxCtx.restore();
     if (bf.mode === 'present'){
       petalMsg.style.left = (cx+sway) + 'px';
-      petalMsg.style.top = (top + ph*0.46) + 'px';
+      petalMsg.style.top = (top + ph*0.52) + 'px';
     }
-  }
-  if (petalMsg.classList.contains('show') && bf.mode === 'present'){
-    petalMsg.style.left = butterflyScreen.x + 'px';
-    petalMsg.style.top = (butterflyScreen.y + innerHeight*0.155) + 'px';
   }
   if (butterflyScreen.x > 0 && ++trailTick % 2 === 0){
     particles.push({ x: butterflyScreen.x + (Math.random()-0.5)*22,
