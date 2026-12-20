@@ -826,7 +826,7 @@ function bfUpdate(now, sec){
         bf.carry = true;
         bfFlyTo(bfPresentPos(0), 1.35, 'deliver', t);
       } else if (bf.mode === 'deliver'){
-        bf.mode = 'present'; bf.t0 = t;
+        bf.mode = 'present'; bf.t0 = t; bf.presentStart = performance.now()/1000;
         petalMsg.textContent = bf.msg;
         petalMsg.classList.add('show');
       } else if (visitedFlowers.size >= 12 && !bf.heartDone){
@@ -998,7 +998,7 @@ function drawSky(now, introT){
   skyCtx.clearRect(0,0,W,H);
   skyCtx.fillStyle = '#000';
   skyCtx.fillRect(0,0,W,H);
-  const glow = sstep(0, 1.5, Math.min(1.5, introT*4));
+  const glow = sstep(0.05, 1, introT);
   const R = W*0.066;
   const mx = W*0.115, my = H*0.082 + (1-glow)*H*0.025;
   // halo
@@ -1124,7 +1124,9 @@ function fxFrame(now){
   if (bf.carry && butterflyScreen.x > 0){
     if (!petalSprite) petalSprite = makePetalSprite();
     const cx = butterflyScreen.x, top = butterflyScreen.y + butterflyScreen.r*0.40;
-    const scale = bf.mode === 'present' ? 1 : 0.55;
+    const scale = bf.mode === 'present'
+      ? 0.55 + 0.45*easeIO(clamp((performance.now()/1000 - bf.presentStart)/0.9,0,1))
+      : 0.55;
     const pw = innerWidth*0.46*scale, ph = pw*0.62;
     const sway = Math.sin(now/420)*pw*0.02;
     fxCtx.save();
@@ -1415,7 +1417,9 @@ function frame(now){
     if (!isFinite(side[0])) side = [1,0,0];
     const up = cross(ahead, side);
     const where = [bf.pos[0], bf.pos[1] - 0.05*beat, bf.pos[2]];
-    const bfScale = bf.mode === 'present' ? 1.55 : bf.mode === 'deliver' ? 1.30 : 1;
+    const presentU = bf.mode === 'present' ? easeIO(clamp((seconds-bf.t0)/0.9,0,1)) : 0;
+    const bfScale = bf.mode === 'present' ? 1.30 + 0.25*presentU
+                  : bf.mode === 'deliver' ? 1.30 : 1;
     const place = (lx0, ly0, lz0) => { const lx=lx0*bfScale, ly=ly0*bfScale, lz=lz0*bfScale; return [
       where[0] + side[0]*lx + up[0]*ly + ahead[0]*lz,
       where[1] + side[1]*lx + up[1]*ly + ahead[1]*lz,
