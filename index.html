@@ -813,6 +813,7 @@ function bfUpdate(now, sec){
     }
   } else if (bf.mode === 'landGo' || bf.mode === 'fetchGo' ||
              bf.mode === 'deliver' || bf.mode === 'return'){
+    if (bf.mode === 'deliver') bf.to = bfPresentPos(0); // track centre live, no snap
     const u = clamp((t - bf.t0)/bf.dur, 0, 1), e = easeIO(u);
     const arc = Math.sin(Math.PI*u) * (bf.mode === 'deliver' ? 0.55 : 0.38);
     const bow = Math.sin(Math.PI*u) * (bf.mode === 'deliver' ? 0.25 : 1.0);
@@ -842,7 +843,7 @@ function bfUpdate(now, sec){
     bf.flapRate = 0.16;
     if (t - bf.t0 > 2.8) bfFlyTo(bfOrbitPos(sec), 1.5, 'return', t);
   } else if (bf.mode === 'present'){
-    bf.pos = bfPresentPos(0.07*Math.sin(t*2.6));
+    bf.pos = bfPresentPos(0.07*Math.sin(t*2.6)*easeIO(clamp((t-bf.t0)/0.9,0,1)));
     bf.flapRate = 0.55;
     if (t - bf.t0 > 5.5){
       petalMsg.classList.remove('show');
