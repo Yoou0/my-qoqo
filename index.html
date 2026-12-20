@@ -58,8 +58,8 @@
   #fx { position:fixed; inset:0; pointer-events:none; }
   #petalMsg {
     position:fixed; left:50%; top:56%; transform:translate(-50%,-50%);
-    width:min(46vw,190px); text-align:center; font-family:ui-monospace,Menlo,Consolas,monospace; letter-spacing:.01em; white-space:normal; box-sizing:border-box; direction:rtl;
-    color:#fff5f7; font-size:15px; font-weight:700; line-height:1.85; pointer-events:none;
+    width:min(33vw,138px); text-align:center; font-family:'Segoe UI',system-ui,-apple-system,'Noto Kufi Arabic',sans-serif; letter-spacing:0; white-space:normal; box-sizing:border-box; direction:rtl;
+    color:#fff5f7; font-size:14.5px; font-weight:800; line-height:1.65; pointer-events:none;
     background:none; border:none; box-shadow:none;
     opacity:0; transition:opacity .55s ease;
     text-shadow:0 1px 3px rgba(120,10,40,.95), 0 0 14px rgba(255,112,146,.75);
@@ -1242,15 +1242,16 @@ canvas.addEventListener('pointerdown', e => {
   if (typeof DeviceOrientationEvent !== 'undefined' &&
       typeof DeviceOrientationEvent.requestPermission === 'function')
     DeviceOrientationEvent.requestPermission().catch(() => {});
-  if (Math.hypot(e.clientX - butterflyScreen.x, e.clientY - butterflyScreen.y) < butterflyScreen.r){
-    bf.mode = 'trick'; bf.t0 = sceneClock;
-    return;
-  }
   let best = -1, bestD = 1e9;
   tulipScreen.forEach((ts, i) => {
     const d = Math.hypot(e.clientX - ts.x, e.clientY - ts.y);
     if (d < ts.r && d < bestD){ bestD = d; best = i; }
   });
+  if (best < 0 && (bf.mode === 'orbit' || bf.mode === 'landed') &&
+      Math.hypot(e.clientX - butterflyScreen.x, e.clientY - butterflyScreen.y) < butterflyScreen.r * 0.6){
+    bf.mode = 'trick'; bf.t0 = sceneClock;
+    return;
+  }
   if (best >= 0){
     const th = tulipHeads[best];
     setTimeout(() => { if (popTarget === 1) popTarget = 0; }, 900);
