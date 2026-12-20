@@ -14,6 +14,7 @@
     background:#000;
   }
   body { font-family: ui-monospace, Menlo, Consolas, 'Courier New', monospace; }
+  #sky { position:fixed; inset:0; display:block; }
   #stage { position:fixed; inset:0; display:block; touch-action:manipulation; cursor:pointer; }
   #caption {
     position:fixed; left:0; right:0; bottom:max(20px, env(safe-area-inset-bottom));
@@ -32,7 +33,7 @@
     letter-spacing:.06em; text-shadow:0 0 16px rgba(255,112,146,.65), 0 2px 10px rgba(0,0,0,.9); }
   #caption .msg { position:relative; height:1.5em; }
   #caption .msg .word { position:absolute; left:50%; top:0; transform:translateX(-50%);
-    white-space:nowrap; opacity:0; transition:opacity .65s ease; will-change:opacity; }
+    white-space:nowrap; opacity:0; transition:opacity .95s ease; will-change:opacity; }
   #caption .msg .word.on { opacity:1; }
   #caption .dots { margin-top:8px; display:flex; gap:7px; justify-content:center; opacity:0;
     transition:opacity 1s ease; }
@@ -54,7 +55,7 @@
   @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
   #fx { position:fixed; inset:0; pointer-events:none; }
   #petalMsg {
-    position:fixed; left:50%; bottom:31%; transform:translate(-50%,14px) scale(.92);
+    position:fixed; left:50%; bottom:24%; transform:translate(-50%,14px) scale(.92);
     max-width:min(78vw,340px); padding:18px 22px; text-align:center; direction:rtl;
     color:#ffe3e8; font-size:17px; line-height:1.9; pointer-events:none;
     background:radial-gradient(ellipse at 50% 30%, rgba(255,112,146,.20), rgba(20,4,10,.72) 75%);
@@ -68,6 +69,7 @@
 </style>
 </head>
 <body>
+<canvas id="sky"></canvas>
 <canvas id="stage" aria-label="my qoqo — بوكيه توليب وردي مرسوم بحروف وكلمات كود صغيرة"></canvas>
 <div id="caption"><div class="name"></div><div class="rule"></div><div class="msg"></div><div class="dots"></div></div>
 <canvas id="fx"></canvas>
@@ -80,7 +82,7 @@ const canvas = document.getElementById('stage');
 const ctx = canvas.getContext('2d');
 const params = new URLSearchParams(location.search);
 const caption = document.getElementById('caption');
-let dprCap = 3;
+let dprCap = 2.6;
 const capName = params.get('name') || 'my love, my soul, my qoqo';
 const capMsg = params.get('msg') || 'بحبك\nI love you\nJe t’aime\nTe amo\nAishiteru';
 // caption types itself in, character by character, like code being written
@@ -125,10 +127,15 @@ const capMsg = params.get('msg') || 'بحبك\nI love you\nJe t’aime\nTe amo\n
     return el;
   });
   const showWord = () => {
-    wordEls.forEach((el, i) => el.classList.toggle('on', i === wi));
+    wordEls[wi].classList.add('on');
     dots.forEach((dot, i) => dot.classList.toggle('on', i === wi));
-    wi = (wi + 1) % words.length;
-    wordTimer = setTimeout(showWord, 2600);
+    wordTimer = setTimeout(() => {
+      wordEls[wi].classList.remove('on');
+      wordTimer = setTimeout(() => {
+        wi = (wi + 1) % words.length;
+        showWord();
+      }, 1000);
+    }, 3000);
   };
   // start rotating once the caption appears
   new MutationObserver(() => {
@@ -647,11 +654,11 @@ function resize(){
   W = innerWidth; H = innerHeight;
   canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR);
   canvas.style.width = W+'px'; canvas.style.height = H+'px';
-  cols = Math.round(clamp(W*DPR/4.6, 170, 255));
+  cols = Math.round(clamp(W*DPR/4.9, 165, 245));
   cellW = W*DPR/cols;
   cellH = cellW*1.80;
   rows = Math.ceil(H*DPR/cellH);
-  focal = Math.min(W*CAM_D/5.9, H*CAM_D/11.6) * DPR;
+  focal = Math.min(W*CAM_D/6.25, H*CAM_D/12.2) * DPR;
   cx0 = W*DPR/2; cy0 = H*DPR*0.44;
   makeBackground();
   makeGlyphs();
@@ -768,11 +775,11 @@ const FLOWER_MSGS = [
 let popItem = -1, popT = 0, popTarget = 0, popHead = null;
 // butterfly brain: orbit / land / fetch a petal / trick loop
 const bf = { mode:'orbit', t0:0, from:null, to:null, flower:-1, msg:'',
-             pos:[2.3,1.7,0], prev:[2.3,1.7,0], flapRate:1, carry:false,
+             pos:[2.3,1.7,0], prev:[2.3,1.7,0], vel:[0,0,0], flapRate:1, carry:false,
              nextLand: 9, orbitBoost:1 };
 let bloomBoost = 0, bloomBoostT = 0, lastView = null;
 function bfPresentPos(bob){
-  const vx = 0, vy = -0.55 + (bob || 0), vz = 4.6;
+  const vx = 0, vy = -0.05 + (bob || 0), vz = 4.6;
   if (!lastView) return [vx, vy, vz];
   const V = lastView;
   return [V[0][0]*vx + V[1][0]*vy + V[2][0]*vz,
@@ -793,7 +800,7 @@ function bfFlyTo(to, dur, mode, now){
   bf.from = [...bf.pos]; bf.to = to; bf.t0 = now; bf.dur = dur; bf.mode = mode;
 }
 function bfUpdate(now, sec){
-  const t = now/1000;
+  const t = sec;
   bf.prev = [...bf.pos];
   if (bf.mode === 'orbit'){
     bf.pos = bfOrbitPos(sec);
@@ -864,6 +871,105 @@ addEventListener('pointermove', e => {
   tiltYawT = (e.clientX/innerWidth - 0.5) * 0.35;
   tiltPitchT = (e.clientY/innerHeight - 0.5) * 0.18;
 });
+// ---- moonlit sky (moon/sparkle design from the sakura source) ----
+const sky = document.getElementById('sky'), skyCtx = sky.getContext('2d');
+const MOON_PALE=[255,212,198], MOON_SEA=[158,104,124], HALO_C=[226,150,160];
+const sparkles = Array.from({length: 90}, (_, i) => ({
+  x: Math.random(), y: Math.random()*0.82,
+  phase: Math.random(), rate: 3 + ((Math.random()*4)|0),
+  reach: 6 + 11*Math.pow(Math.random(), 1.8),
+  air: i >= 64 }));
+const skyDust = Array.from({length: 150}, () => ({
+  x: Math.random(), y: Math.random(), r: 0.45 + 1.25*Math.pow(Math.random(),3.5),
+  drift: (Math.random()-0.5)*0.004, rise: 0.002 + Math.random()*0.006,
+  phase: Math.random()*TAU, light: 0.45 + Math.random()*0.55 }));
+const moonSeas = Array.from({length: 26}, () => ({
+  x: (Math.random()*2-1)*0.72, y: (Math.random()*2-1)*0.72,
+  r: 0.10 + Math.random()*0.30, a: 0.10 + Math.random()*0.22 }));
+function sizeSky(){
+  sky.width = innerWidth; sky.height = innerHeight;
+}
+sizeSky(); addEventListener('resize', sizeSky);
+function drawSky(now, introT){
+  const W = sky.width, H = sky.height, t = now/1000;
+  skyCtx.clearRect(0,0,W,H);
+  skyCtx.fillStyle = '#000';
+  skyCtx.fillRect(0,0,W,H);
+  const glow = sstep(0, 1.5, Math.min(1.5, introT*4));
+  const R = W*0.235;
+  const mx = W*0.29, my = H*0.255 + (1-glow)*H*0.035;
+  // halo
+  let grad = skyCtx.createRadialGradient(mx,my,R*0.85, mx,my,R*2.6);
+  grad.addColorStop(0, 'rgba(226,150,160,'+(0.16*glow).toFixed(3)+')');
+  grad.addColorStop(0.45, 'rgba(226,150,160,'+(0.055*glow).toFixed(3)+')');
+  grad.addColorStop(1, 'rgba(226,150,160,0)');
+  skyCtx.fillStyle = grad;
+  skyCtx.fillRect(0,0,W,H);
+  // moon disc with seas, written in moonlight code
+  skyCtx.save();
+  skyCtx.beginPath(); skyCtx.arc(mx,my,R,0,TAU); skyCtx.clip();
+  grad = skyCtx.createRadialGradient(mx-R*0.35,my-R*0.35,R*0.1, mx,my,R*1.15);
+  grad.addColorStop(0, 'rgba(255,226,210,'+(0.62*glow).toFixed(3)+')');
+  grad.addColorStop(0.65, 'rgba(240,196,186,'+(0.54*glow).toFixed(3)+')');
+  grad.addColorStop(1, 'rgba(196,146,152,'+(0.46*glow).toFixed(3)+')');
+  skyCtx.fillStyle = grad;
+  skyCtx.fillRect(mx-R,my-R,R*2,R*2);
+  for (const sea of moonSeas){
+    if (sea.x*sea.x + sea.y*sea.y > 0.72) continue;
+    const sg = skyCtx.createRadialGradient(mx+sea.x*R,my+sea.y*R,0,
+                                           mx+sea.x*R,my+sea.y*R,sea.r*R);
+    sg.addColorStop(0,'rgba(158,104,124,'+(sea.a*glow).toFixed(3)+')');
+    sg.addColorStop(1,'rgba(158,104,124,0)');
+    skyCtx.fillStyle = sg;
+    skyCtx.fillRect(mx-R,my-R,R*2,R*2);
+  }
+  skyCtx.font = '700 9px ui-monospace, monospace';
+  skyCtx.fillStyle = 'rgba(120,70,92,'+(0.20*glow).toFixed(3)+')';
+  const word = 'moonlight';
+  for (let row = 0, y = my-R+8; y < my+R; y += 11, row++){
+    let line = '';
+    for (let i = 0; i < 46; i++) line += word[(i+row*3) % word.length];
+    skyCtx.fillText(line, mx-R+((row*17)%23), y);
+  }
+  // rim light top-left
+  skyCtx.strokeStyle = 'rgba(255,236,226,'+(0.35*glow).toFixed(3)+')';
+  skyCtx.lineWidth = 1.6;
+  skyCtx.beginPath(); skyCtx.arc(mx,my,R-1,Math.PI*0.85,Math.PI*1.75); skyCtx.stroke();
+  skyCtx.restore();
+  // sparkles: sharp pulse, warm white, four-point stars
+  const turn = (t % LOOP)/LOOP;
+  for (const sp of sparkles){
+    const pulse = Math.pow(0.5 + 0.5*Math.cos(TAU*(sp.rate*turn + sp.phase)), 7);
+    if (pulse < 0.02) continue;
+    const x = sp.x*W, y = sp.y*H, reach = sp.reach*0.55*pulse*(sp.air?0.75:1);
+    skyCtx.save();
+    skyCtx.globalAlpha = Math.min(1, pulse*1.15)*glow;
+    skyCtx.fillStyle = '#ffeeea';
+    skyCtx.shadowColor = '#ffd9d2'; skyCtx.shadowBlur = 7*pulse;
+    const thin = 0.62;
+    skyCtx.beginPath();
+    skyCtx.moveTo(x, y-reach); skyCtx.quadraticCurveTo(x+thin, y-thin, x+reach, y);
+    skyCtx.quadraticCurveTo(x+thin, y+thin, x, y+reach);
+    skyCtx.quadraticCurveTo(x-thin, y+thin, x-reach, y);
+    skyCtx.quadraticCurveTo(x-thin, y-thin, x, y-reach);
+    skyCtx.fill();
+    skyCtx.restore();
+  }
+  // drifting dust
+  for (const d of skyDust){
+    d.x += d.drift/60; d.y -= d.rise/60;
+    if (d.y < -0.02){ d.y = 1.02; d.x = Math.random(); }
+    if (d.x < -0.02) d.x = 1.02; if (d.x > 1.02) d.x = -0.02;
+    const a = d.light * (0.30 + 0.30*Math.sin(t*1.4 + d.phase)) * glow;
+    skyCtx.save();
+    skyCtx.globalAlpha = Math.max(0, a);
+    skyCtx.fillStyle = '#ffe9e2';
+    skyCtx.beginPath();
+    skyCtx.arc(d.x*W, d.y*H, d.r, 0, TAU);
+    skyCtx.fill();
+    skyCtx.restore();
+  }
+}
 // touch burst: hearts, petals, sparkles
 const fx = document.getElementById('fx'), fxCtx = fx.getContext('2d');
 let particles = [], fxRunning = false;
@@ -882,31 +988,9 @@ function burst(x, y, n){
   }
   if (!fxRunning){ fxRunning = true; requestAnimationFrame(fxFrame); }
 }
-const skyStars = Array.from({length: 90}, () => ({
-  x: Math.random(), y: Math.random()*0.75, r: 0.6 + Math.random()*1.5,
-  tw: Math.random()*TAU }));
 let butterflyScreen = { x: -999, y: -999, r: 44 };
-function drawStars(now){
-  for (const st of skyStars){
-    const x = st.x*fx.width, y = st.y*fx.height;
-    const d = Math.hypot(x - butterflyScreen.x, y - butterflyScreen.y);
-    const near = Math.max(0, 1 - d/190);
-    const tw = 0.35 + 0.30*Math.sin(now/700 + st.tw);
-    const a = Math.min(1, tw + near*0.85);
-    fxCtx.save();
-    fxCtx.globalAlpha = a;
-    fxCtx.fillStyle = near > 0.25 ? '#aee6ff' : '#cfe8ff';
-    fxCtx.shadowColor = '#38b6ff';
-    fxCtx.shadowBlur = near*14;
-    const r = st.r * (1 + near*1.6);
-    fxCtx.fillRect(x-r*0.14, y-r, r*0.28, r*2);
-    fxCtx.fillRect(x-r, y-r*0.14, r*2, r*0.28);
-    fxCtx.restore();
-  }
-}
 function fxFrame(now){
   fxCtx.clearRect(0,0,fx.width,fx.height);
-  drawStars(now || performance.now());
   particles = particles.filter(p => p.life > 0);
   for (const p of particles){
     p.x += p.vx; p.y += p.vy; p.vy -= 0.018; p.vx *= 0.985; p.vy *= 0.99;
@@ -975,7 +1059,7 @@ canvas.addEventListener('pointerdown', e => {
     DeviceOrientationEvent.requestPermission().catch(() => {});
   burst(e.clientX, e.clientY, 26);
   if (Math.hypot(e.clientX - butterflyScreen.x, e.clientY - butterflyScreen.y) < butterflyScreen.r){
-    bf.mode = 'trick'; bf.t0 = performance.now()/1000;
+    bf.mode = 'trick'; bf.t0 = sceneClock;
     burst(e.clientX, e.clientY, 40);
     return;
   }
@@ -993,14 +1077,14 @@ canvas.addEventListener('pointerdown', e => {
     bf.carry = false;
     petalMsg.classList.remove('show');
     bfFlyTo([th.head[0], th.head[1]+0.42, th.head[2]+0.30], 1.15, 'fetchGo',
-            performance.now()/1000);
+            sceneClock);
   }
 });
 canvas.addEventListener('dblclick', () => {
-  start = performance.now(); caption.classList.remove('show');
+  start = performance.now(); sceneClock = 0; caption.classList.remove('show');
   popTarget = 0; petalMsg.classList.remove('show');
 });
-let lastDraw = 0;
+let lastDraw = 0, sceneClock = 0, lastNow = 0;
 const buf = {};
 function getBuf(total){
   if (!buf.near || buf.near.length < total){
@@ -1020,7 +1104,11 @@ function frame(now){
   requestAnimationFrame(frame);
   if (stillAt === null && now - lastDraw < 8) return;
   lastDraw = now;
-  const seconds = stillAt !== null ? stillAt : (now - start)/1000;
+  const dtMs = lastNow ? Math.min(now - lastNow, 50) : 16;
+  lastNow = now;
+  sceneClock += dtMs/1000;
+  const seconds = stillAt !== null ? stillAt : sceneClock;
+  drawSky(now, clamp(seconds/INTRO, 0, 1));
   const t = reduced ? 1 : clamp(seconds/INTRO, 0, 1);
   const phase = reduced ? 0.8 : TAU*(seconds - INTRO)/LOOP;
   tiltYawV = (tiltYawV + (tiltYawT - tiltYaw) * 0.055) * 0.80;
@@ -1130,9 +1218,15 @@ function frame(now){
     const beat = Math.sin(30 * TAU*seconds/LOOP * bf.flapRate);
     const flap = (24 + 40*beat) * Math.PI/180 * (bf.mode === 'landed' ? 0.55 : 1);
     const cf = Math.cos(flap), sf = Math.sin(flap);
-    let ahead = norm3([(bf.pos[0]-bf.prev[0])*60, (bf.pos[1]-bf.prev[1])*36,
-                       (bf.pos[2]-bf.prev[2])*60 + 0.0001]);
-    if (bf.mode === 'present' || bf.mode === 'landed') ahead = [0, 0.12, 1];
+    bf.vel = [bf.vel[0]*0.82 + (bf.pos[0]-bf.prev[0])*60*0.18,
+              bf.vel[1]*0.82 + (bf.pos[1]-bf.prev[1])*36*0.18,
+              bf.vel[2]*0.82 + (bf.pos[2]-bf.prev[2])*60*0.18];
+    let ahead = norm3([bf.vel[0], bf.vel[1], bf.vel[2] + 0.0001]);
+    if (bf.mode === 'present' || bf.mode === 'landed'){
+      const want = [0, 0.12, 1];
+      ahead = norm3([ahead[0]*0.85 + want[0]*0.15, ahead[1]*0.85 + want[1]*0.15,
+                     ahead[2]*0.85 + want[2]*0.15]);
+    }
     let side = norm3(cross([-0.15,1,0.75], ahead));
     if (!isFinite(side[0])) side = [1,0,0];
     const up = cross(ahead, side);
@@ -1153,15 +1247,23 @@ function frame(now){
       emit(p[0],p[1],p[2], 0,1,0, b.c[0],b.c[1],b.c[2], WING_M, 0.1);
     }
     if (bf.carry){
-      // the petal she carries, growing as she nears the screen
-      const grow = bf.mode === 'present' ? 2.6 : 1.15;
-      for (let i = 0; i < 26; i++){
-        const u = i/25, v = Math.sin(u*Math.PI);
-        for (let j = -2; j <= 2; j++){
-          const lx = j*0.045*grow*(0.4+v), ly = -0.22 - u*0.34*grow, lz = 0.10 + v*0.10;
+      const grow = bf.mode === 'present' ? 3.7 : 1.25;
+      const swayP = Math.sin(seconds*2.4)*0.05;
+      for (let i = 0; i <= 30; i++){
+        const u = i/30;                       // 0 base -> 1 tip
+        const width = 0.30*grow*Math.pow(Math.sin(Math.PI*(0.12+0.80*u)), 0.8);
+        const notch = u > 0.93 ? (u-0.93)/0.07*0.10*grow : 0;
+        for (let j = -6; j <= 6; j++){
+          const v = j/6;
+          if (Math.abs(v) < notch && u > 0.93) continue;
+          const lx = v*width + swayP*u;
+          const ly = -0.20 - u*0.62*grow;
+          const lz = 0.12 + (1-v*v)*0.10*grow*Math.sin(Math.PI*u) - Math.abs(v)*0.05*grow;
           const p = place(lx, ly, lz);
-          const c = mixc(PETAL_PALE, PETAL_PINK, u);
-          emit(p[0],p[1],p[2], 0,0.4,0.9, c[0],c[1],c[2], PETAL_M, 0.5);
+          let c = mixc([255,214,222], PETAL_PINK, 0.25 + 0.65*u);
+          c = mixc(c, PETAL_DEEP, 0.45*Math.exp(-Math.pow(v/0.16,2))*Math.sin(Math.PI*u));
+          c = mixc(c, [255,240,244], 0.35*Math.exp(-Math.pow((Math.abs(v)-0.55)/0.18,2)));
+          emit(p[0],p[1],p[2], 0,0.35,0.94, c[0],c[1],c[2], PETAL_M, 0.55);
         }
       }
     }
@@ -1296,35 +1398,12 @@ function frame(now){
   halo.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle = halo;
   ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.save();
-  ctx.translate(cx0 - canvas.width*0.66, cy0 - canvas.height*0.78);
-  ctx.rotate(0.62);
-  for (let i = 0; i < 8; i++){
-    const drift = Math.sin(phase*0.9 + i*1.35) * canvas.width*0.035;
-    const bx = i*canvas.width*0.145 + drift, bw = canvas.width*(0.05 + 0.02*Math.sin(i*2.1+phase));
-    const a = (0.006 + 0.008*(0.5+0.5*Math.sin(phase*1.7 + i*1.9))) * sstep(0.15,0.95,t);
-    const grad = ctx.createLinearGradient(bx,0,bx+bw,0);
-    grad.addColorStop(0,'rgba(255,190,120,0)');
-    grad.addColorStop(0.5,'rgba(255,190,120,'+a.toFixed(3)+')');
-    grad.addColorStop(1,'rgba(255,190,120,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(bx, 0, bw, canvas.height*2.0);
-  }
-  ctx.restore();
-  ctx.globalAlpha = 0.16;
-  const pat = grainPattern || (grainPattern = ctx.createPattern(grainCanvas, 'repeat'));
-  ctx.save();
-  ctx.translate(-Math.random()*180, -Math.random()*180);
-  ctx.fillStyle = pat;
-  ctx.fillRect(0,0,canvas.width+180,canvas.height+180);
-  ctx.restore();
-  ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 
   // dust sparkles
   ctx.font = (11*DPR)+'px monospace';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const d of dust){
+  for (const d of skyDust){
     const y = ((d.y - d.sp*phase/TAU) % 1 + 1) % 1;
     const tw = Math.pow(0.5 + 0.5*Math.sin(phase*2 + d.ph), 2) * Math.sin(Math.PI*y);
     ctx.fillStyle = 'rgba(255,206,130,'+(0.5*tw*sstep(0.3,1,t)).toFixed(3)+')';
