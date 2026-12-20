@@ -830,6 +830,11 @@ function bfUpdate(now, sec){
         petalMsg.textContent = bf.msg;
         petalMsg.classList.add('show');
         burst(innerWidth/2, innerHeight*0.52, 30);
+      } else if (visitedFlowers.size >= 12 && !bf.heartDone){
+        bf.heartDone = true; bf.mode = 'heart'; bf.t0 = t; bf.carry = false;
+        petalMsg.textContent = 'كل الورد خلص… ولسه بحبك أكتر';
+        setTimeout(() => petalMsg.classList.add('show'), 2600);
+        setTimeout(() => petalMsg.classList.remove('show'), 8200);
       } else { bf.mode = 'orbit'; bf.carry = false; bf.nextLand = t + 11 + Math.random()*7; }
     }
   } else if (bf.mode === 'landed'){
@@ -844,6 +849,14 @@ function bfUpdate(now, sec){
       petalMsg.classList.remove('show');
       bfFlyTo(bfOrbitPos(sec), 1.6, 'return', t);
     }
+  } else if (bf.mode === 'heart'){
+    const u = clamp((t - bf.t0)/5.2, 0, 1);
+    const a = u*TAU - Math.PI/2;
+    const hx = 16*Math.pow(Math.sin(a),3)/17;
+    const hy = (13*Math.cos(a) - 5*Math.cos(2*a) - 2*Math.cos(3*a) - Math.cos(4*a))/17;
+    bf.pos = [hx*2.5, 2.15 + hy*2.1, 2.6];
+    bf.flapRate = 1.35;
+    if (u >= 1){ bf.mode = 'orbit'; bf.nextLand = t + 12; }
   } else if (bf.mode === 'trick'){
     bf.orbitBoost = 3.2;
     bf.pos = bfOrbitPos(sec);
@@ -989,8 +1002,18 @@ function burst(x, y, n){
   if (!fxRunning){ fxRunning = true; requestAnimationFrame(fxFrame); }
 }
 let butterflyScreen = { x: -999, y: -999, r: 44 };
+let trailTick = 0;
 function fxFrame(now){
   fxCtx.clearRect(0,0,fx.width,fx.height);
+  if (butterflyScreen.x > 0 && ++trailTick % 2 === 0){
+    particles.push({ x: butterflyScreen.x + (Math.random()-0.5)*22,
+      y: butterflyScreen.y + 8 + Math.random()*14,
+      vx: (Math.random()-0.5)*0.3, vy: 0.25 + Math.random()*0.4,
+      life: 1, decay: (bf.mode === 'heart' ? 0.0045 : 0.016 + Math.random()*0.014),
+      size: 2.5 + Math.random()*4, rot: Math.random()*TAU, vr: 0,
+      col: '#7fd4ff', kind: 'spark' });
+    if (bf.mode === 'present' || bf.mode === 'deliver') wingSound(now);
+  }
   particles = particles.filter(p => p.life > 0);
   for (const p of particles){
     p.x += p.vx; p.y += p.vy; p.vy -= 0.018; p.vx *= 0.985; p.vy *= 0.99;
@@ -1020,12 +1043,15 @@ function fxFrame(now){
   requestAnimationFrame(fxFrame);
 }
 // calm ambient music (placeholder until his track) — soft arpeggio, starts on first touch
-let audioStarted = false;
+let audioStarted = false, audioCtx = null, audioMaster = null;
+const visitedFlowers = new Set();
 function startMusic(){
   if (audioStarted) return; audioStarted = true;
   try {
     const AC = new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx = AC;
     const master = AC.createGain(); master.gain.value = 0.0;
+    audioMaster = master;
     master.connect(AC.destination);
     master.gain.linearRampToValueAtTime(0.11, AC.currentTime + 2.5);
     const delay = AC.createDelay(1); delay.delayTime.value = 0.42;
@@ -1052,6 +1078,24 @@ function startMusic(){
     note();
   } catch (e) { /* music is optional */ }
 }
+let lastFlapSound = 0;
+function wingSound(now){
+  if (!audioCtx || now - lastFlapSound < 340) return;
+  lastFlapSound = now;
+  const AC = audioCtx, t0 = AC.currentTime;
+  const buf = AC.createBuffer(1, AC.sampleRate*0.12, AC.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++)
+    data[i] = (Math.random()*2-1) * Math.pow(1 - i/data.length, 2);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const filter = AC.createBiquadFilter();
+  filter.type = 'bandpass'; filter.frequency.value = 900; filter.Q.value = 0.8;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.16, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+  src.connect(filter); filter.connect(g); g.connect(audioMaster);
+  src.start(t0);
+}
 canvas.addEventListener('pointerdown', e => {
   startMusic();
   if (typeof DeviceOrientationEvent !== 'undefined' &&
@@ -1073,6 +1117,7 @@ canvas.addEventListener('pointerdown', e => {
     popItem = th.item; popHead = th; popTarget = 1;
     setTimeout(() => { if (popTarget === 1) popTarget = 0; }, 900);
     bf.flower = best;
+    visitedFlowers.add(best);
     bf.msg = FLOWER_MSGS[best % FLOWER_MSGS.length];
     bf.carry = false;
     petalMsg.classList.remove('show');
@@ -1307,9 +1352,10 @@ function frame(now){
     const m2 = mirror*mirror, m4 = m2*m2, m8 = m4*m4;
     const spec = 255 * SHINE[mat] * sun * m8*m8*m4;
     const fresh = proj[o+12];
-    sumR[cell] += proj[o+8]*light*(228+27*sun)/255 + spec + GLOW_C[0]*fresh;
-    sumG[cell] += proj[o+9]*light*(184+48*sun)/255 + spec + GLOW_C[1]*fresh;
-    sumB[cell] += proj[o+10]*light*(170+28*sun)/255 + spec + GLOW_C[2]*fresh;
+    const moonSide = clamp(0.5 - vx*0.22, 0, 1);
+    sumR[cell] += proj[o+8]*light*(228+27*sun)/255 + spec + GLOW_C[0]*fresh + 14*moonSide*diffuse;
+    sumG[cell] += proj[o+9]*light*(184+48*sun)/255 + spec + GLOW_C[1]*fresh + 6*moonSide*diffuse;
+    sumB[cell] += proj[o+10]*light*(170+28*sun)/255 + spec + GLOW_C[2]*fresh + 10*moonSide*diffuse;
     cnt[cell]++;
     if (depth <= near[cell] + 0.001) matGrid[cell] = mat;
   }
@@ -1317,7 +1363,8 @@ function frame(now){
   // stamp character cells into the frame
   const img = fgImg, CW = canvas.width;
   fg32.fill(0);
-  const bright = 1.55 * (0.55 + 0.45*sstep(0,0.7,t));
+  const focusDim = (bf.mode === 'present' || bf.mode === 'deliver') ? 0.70 : 1;
+  const bright = 1.55 * (0.55 + 0.45*sstep(0,0.7,t)) * focusDim;
   const blush = 0.5 + 0.5*Math.sin(seconds*0.35 - 1.2); // slow pink->red breathing
   const depthFill = B.depthFill;
   for (let i = 0; i < total; i++)
