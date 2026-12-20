@@ -55,9 +55,9 @@
   @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
   #fx { position:fixed; inset:0; pointer-events:none; }
   #petalMsg {
-    position:fixed; left:50%; bottom:24%; transform:translate(-50%,14px) scale(.92);
-    max-width:min(78vw,340px); padding:18px 22px; text-align:center; direction:rtl;
-    color:#ffe3e8; font-size:17px; line-height:1.9; pointer-events:none;
+    position:fixed; left:50%; bottom:27%; transform:translate(-50%,14px) scale(.92);
+    width:min(58vw,232px); padding:11px 14px; text-align:center; white-space:normal; box-sizing:border-box; text-align:center; direction:rtl;
+    color:#ffe3e8; font-size:15px; line-height:1.75; pointer-events:none;
     background:radial-gradient(ellipse at 50% 30%, rgba(255,112,146,.20), rgba(20,4,10,.72) 75%);
     border:1px solid rgba(255,150,170,.35);
     border-radius:8px 42px 8px 42px;
@@ -82,7 +82,7 @@ const canvas = document.getElementById('stage');
 const ctx = canvas.getContext('2d');
 const params = new URLSearchParams(location.search);
 const caption = document.getElementById('caption');
-let dprCap = 2.6;
+let dprCap = 2.2;
 const capName = params.get('name') || 'my love, my soul, my qoqo';
 const capMsg = params.get('msg') || 'بحبك\nI love you\nJe t’aime\nTe amo\nAishiteru';
 // caption types itself in, character by character, like code being written
@@ -118,32 +118,32 @@ const capMsg = params.get('msg') || 'بحبك\nI love you\nJe t’aime\nTe amo\n
     dotsEl.appendChild(d);
     return d;
   });
-  let wi = 0, wordTimer = null;
-  const wordEls = words.map(w => {
-    const el = document.createElement('span');
-    el.className = 'word';
-    el.textContent = w;
-    msgEl.appendChild(el);
-    return el;
-  });
+  let wi = 0, wordTimer = null, rotating = false;
+  const wordEl = document.createElement('span');
+  wordEl.className = 'word';
+  msgEl.appendChild(wordEl);
   const showWord = () => {
-    wordEls[wi].classList.add('on');
+    if (!rotating) return;
+    wordEl.textContent = words[wi];
     dots.forEach((dot, i) => dot.classList.toggle('on', i === wi));
+    requestAnimationFrame(() => wordEl.classList.add('on'));
     wordTimer = setTimeout(() => {
-      wordEls[wi].classList.remove('on');
+      wordEl.classList.remove('on');
       wordTimer = setTimeout(() => {
         wi = (wi + 1) % words.length;
         showWord();
-      }, 1000);
-    }, 3000);
+      }, 1050);
+    }, 3100);
   };
   // start rotating once the caption appears
   new MutationObserver(() => {
-    if (caption.classList.contains('show') && !wordTimer){
+    if (caption.classList.contains('show') && !rotating){
+      rotating = true;
       setTimeout(showWord, delay*1000);
-    } else if (!caption.classList.contains('show') && wordTimer){
+    } else if (!caption.classList.contains('show') && rotating){
+      rotating = false;
       clearTimeout(wordTimer); wordTimer = null; wi = 0;
-      wordEls.forEach(el => el.classList.remove('on'));
+      wordEl.classList.remove('on');
       dots.forEach(dot => dot.classList.remove('on'));
     }
   }).observe(caption, { attributes: true, attributeFilter: ['class'] });
@@ -654,7 +654,7 @@ function resize(){
   W = innerWidth; H = innerHeight;
   canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR);
   canvas.style.width = W+'px'; canvas.style.height = H+'px';
-  cols = Math.round(clamp(W*DPR/4.9, 165, 245));
+  cols = Math.round(clamp(W*DPR/5.2, 160, 235));
   cellW = W*DPR/cols;
   cellH = cellW*1.80;
   rows = Math.ceil(H*DPR/cellH);
@@ -823,13 +823,11 @@ function bfUpdate(now, sec){
       if (bf.mode === 'landGo'){ bf.mode = 'landed'; bf.t0 = t; }
       else if (bf.mode === 'fetchGo'){
         bf.carry = true;
-        burst(butterflyScreen.x, butterflyScreen.y, 18);
         bfFlyTo(bfPresentPos(0), 1.35, 'deliver', t);
       } else if (bf.mode === 'deliver'){
         bf.mode = 'present'; bf.t0 = t;
         petalMsg.textContent = bf.msg;
         petalMsg.classList.add('show');
-        burst(innerWidth/2, innerHeight*0.52, 30);
       } else if (visitedFlowers.size >= 12 && !bf.heartDone){
         bf.heartDone = true; bf.mode = 'heart'; bf.t0 = t; bf.carry = false;
         petalMsg.textContent = 'كل الورد خلص… ولسه بحبك أكتر';
@@ -909,8 +907,8 @@ function drawSky(now, introT){
   skyCtx.fillStyle = '#000';
   skyCtx.fillRect(0,0,W,H);
   const glow = sstep(0, 1.5, Math.min(1.5, introT*4));
-  const R = W*0.235;
-  const mx = W*0.29, my = H*0.255 + (1-glow)*H*0.035;
+  const R = W*0.115;
+  const mx = W*0.17, my = H*0.155 + (1-glow)*H*0.035;
   // halo
   let grad = skyCtx.createRadialGradient(mx,my,R*0.85, mx,my,R*2.6);
   grad.addColorStop(0, 'rgba(226,150,160,'+(0.16*glow).toFixed(3)+')');
@@ -922,9 +920,9 @@ function drawSky(now, introT){
   skyCtx.save();
   skyCtx.beginPath(); skyCtx.arc(mx,my,R,0,TAU); skyCtx.clip();
   grad = skyCtx.createRadialGradient(mx-R*0.35,my-R*0.35,R*0.1, mx,my,R*1.15);
-  grad.addColorStop(0, 'rgba(255,226,210,'+(0.62*glow).toFixed(3)+')');
-  grad.addColorStop(0.65, 'rgba(240,196,186,'+(0.54*glow).toFixed(3)+')');
-  grad.addColorStop(1, 'rgba(196,146,152,'+(0.46*glow).toFixed(3)+')');
+  grad.addColorStop(0, 'rgba(255,226,210,'+(0.40*glow).toFixed(3)+')');
+  grad.addColorStop(0.65, 'rgba(240,196,186,'+(0.34*glow).toFixed(3)+')');
+  grad.addColorStop(1, 'rgba(196,146,152,'+(0.28*glow).toFixed(3)+')');
   skyCtx.fillStyle = grad;
   skyCtx.fillRect(mx-R,my-R,R*2,R*2);
   for (const sea of moonSeas){
@@ -937,7 +935,7 @@ function drawSky(now, introT){
     skyCtx.fillRect(mx-R,my-R,R*2,R*2);
   }
   skyCtx.font = '700 9px ui-monospace, monospace';
-  skyCtx.fillStyle = 'rgba(120,70,92,'+(0.20*glow).toFixed(3)+')';
+  skyCtx.fillStyle = 'rgba(120,70,92,'+(0.10*glow).toFixed(3)+')';
   const word = 'moonlight';
   for (let row = 0, y = my-R+8; y < my+R; y += 11, row++){
     let line = '';
@@ -1101,10 +1099,8 @@ canvas.addEventListener('pointerdown', e => {
   if (typeof DeviceOrientationEvent !== 'undefined' &&
       typeof DeviceOrientationEvent.requestPermission === 'function')
     DeviceOrientationEvent.requestPermission().catch(() => {});
-  burst(e.clientX, e.clientY, 26);
   if (Math.hypot(e.clientX - butterflyScreen.x, e.clientY - butterflyScreen.y) < butterflyScreen.r){
     bf.mode = 'trick'; bf.t0 = sceneClock;
-    burst(e.clientX, e.clientY, 40);
     return;
   }
   let best = -1, bestD = 1e9;
@@ -1153,7 +1149,7 @@ function frame(now){
   lastNow = now;
   sceneClock += dtMs/1000;
   const seconds = stillAt !== null ? stillAt : sceneClock;
-  drawSky(now, clamp(seconds/INTRO, 0, 1));
+  if ((frameCount++ & 1) === 0) drawSky(now, clamp(seconds/INTRO, 0, 1));
   const t = reduced ? 1 : clamp(seconds/INTRO, 0, 1);
   const phase = reduced ? 0.8 : TAU*(seconds - INTRO)/LOOP;
   tiltYawV = (tiltYawV + (tiltYawT - tiltYaw) * 0.055) * 0.80;
@@ -1292,7 +1288,7 @@ function frame(now){
       emit(p[0],p[1],p[2], 0,1,0, b.c[0],b.c[1],b.c[2], WING_M, 0.1);
     }
     if (bf.carry){
-      const grow = bf.mode === 'present' ? 3.7 : 1.25;
+      const grow = bf.mode === 'present' ? 1.65 : 0.95;
       const swayP = Math.sin(seconds*2.4)*0.05;
       for (let i = 0; i <= 30; i++){
         const u = i/30;                       // 0 base -> 1 tip
@@ -1363,8 +1359,7 @@ function frame(now){
   // stamp character cells into the frame
   const img = fgImg, CW = canvas.width;
   fg32.fill(0);
-  const focusDim = (bf.mode === 'present' || bf.mode === 'deliver') ? 0.70 : 1;
-  const bright = 1.55 * (0.55 + 0.45*sstep(0,0.7,t)) * focusDim;
+  const bright = 1.55 * (0.55 + 0.45*sstep(0,0.7,t));
   const blush = 0.5 + 0.5*Math.sin(seconds*0.35 - 1.2); // slow pink->red breathing
   const depthFill = B.depthFill;
   for (let i = 0; i < total; i++)
@@ -1458,15 +1453,6 @@ function frame(now){
   }
 
   if (t >= 1) caption.classList.add('show');
-  if (stillAt === null){
-    const ms = performance.now() - now;
-    frameMsAvg = frameMsAvg*0.92 + ms*0.08;
-    if (++frameCount > 90){
-      frameCount = 0;
-      if (frameMsAvg > 27 && dprCap > 1.85){ dprCap -= 0.35; resize(); }
-      else if (frameMsAvg < 13 && dprCap < 3){ dprCap += 0.35; resize(); }
-    }
-  }
 }
 requestAnimationFrame(frame);
 </script>
