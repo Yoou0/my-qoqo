@@ -926,9 +926,16 @@ function drawSky(now, introT){
   skyCtx.fillRect(0,0,W,H);
   // moon built from code glyphs: limb shading, maria seas, craters
   {
-    const cell = Math.max(5, R/13);
+    const cell = Math.max(3.2, R/24);
     const word = 'moonlight';
-    skyCtx.font = '700 ' + Math.round(cell*1.15) + 'px ui-monospace, monospace';
+    // faint disc underlay so the circle reads as a moon, glyphs carry detail
+    const dg = skyCtx.createRadialGradient(mx-R*0.3,my-R*0.3,R*0.1,mx,my,R);
+    dg.addColorStop(0,'rgba(255,232,218,'+(0.30*glow).toFixed(3)+')');
+    dg.addColorStop(0.75,'rgba(238,205,196,'+(0.20*glow).toFixed(3)+')');
+    dg.addColorStop(1,'rgba(210,165,170,'+(0.10*glow).toFixed(3)+')');
+    skyCtx.fillStyle = dg;
+    skyCtx.beginPath(); skyCtx.arc(mx,my,R,0,TAU); skyCtx.fill();
+    skyCtx.font = '700 ' + Math.round(cell*1.5) + 'px ui-monospace, monospace';
     skyCtx.textBaseline = 'middle';
     let idx = 0;
     for (let gy = -R; gy <= R; gy += cell){
@@ -941,18 +948,18 @@ function drawSky(now, introT){
         for (const sea of moonSeas){
           const dx = nx-sea.x, dy = ny-sea.y;
           const dd = Math.sqrt(dx*dx+dy*dy);
-          if (dd < sea.r) light *= 1 - sea.a*1.9*(1-dd/sea.r);
+          if (dd < sea.r) light *= 1 - Math.min(0.62, sea.a*2.6)*(1-dd/sea.r);
         }
         for (const cr of moonCraters){
           const dx = nx-cr.x, dy = ny-cr.y;
           const dd = Math.sqrt(dx*dx+dy*dy);
-          if (dd < cr.r) light *= 0.72 + 0.28*(dd/cr.r);
-          else if (dd < cr.r*1.35) light *= 1.14;
+          if (dd < cr.r) light *= 0.58 + 0.42*(dd/cr.r);
+          else if (dd < cr.r*1.35) light *= 1.22;
         }
         const a = Math.min(1, light*1.25) * glow;
         if (a < 0.03) continue;
-        const warm = Math.round(232*light+18), mid = Math.round(198*light+14),
-              low = Math.round(188*light+16);
+        const warm = Math.round(245*light+10), mid = Math.round(214*light+10),
+              low = Math.round(202*light+12);
         skyCtx.fillStyle = 'rgba(' + warm + ',' + mid + ',' + low + ',' + a.toFixed(3) + ')';
         skyCtx.fillText(word[idx % word.length], mx+gx, my+gy);
       }
