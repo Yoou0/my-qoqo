@@ -1389,7 +1389,13 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('dblclick', () => {
   start = performance.now(); sceneClock = 0; caption.classList.remove('show');
-  popTarget = 0; petalMsg.classList.remove('show');
+  popTarget = 0;
+  petalMsg.classList.remove('show','photo','big','dropping');
+  petalMsg.style.transform = '';
+  bf.mode = 'orbit'; bf.carry = false; bf.showPhoto = false;
+  bf.heartDone = false; bf.nextLand = 14; bf.orbitBoost = 1;
+  dropPetal = null;
+  visitedFlowers.clear(); visitedItems.clear();
 });
 let lastDraw = 0, sceneClock = 0, lastNow = 0;
 const buf = {};
