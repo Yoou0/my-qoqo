@@ -1440,11 +1440,12 @@ canvas.addEventListener('pointerdown', e => {
   if (best >= 0){
     if (petalMsg.classList.contains('show') && !petalMsg.classList.contains('dropping')){
       const r = petalMsg.getBoundingClientRect();
-      dropPetal = { x: r.left + r.width/2, y: r.top + r.height/2,
-                    t0: performance.now(), pw: r.width, ph: r.height };
+      dropPetal = null;
       const clone = petalMsg.cloneNode(true);
       clone.id = ''; clone.className = petalMsg.className + ' dropping';
       clone.style.cssText = petalMsg.style.cssText;
+      if (petalSprite) clone.style.backgroundImage = 'url(' + petalSprite.toDataURL() + ')';
+      clone.style.backgroundSize = '100% 100%';
       document.body.appendChild(clone);
       setTimeout(() => clone.remove(), 3000);
       petalMsg.classList.remove('show','photo','big');
