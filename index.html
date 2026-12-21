@@ -941,18 +941,23 @@ let tiltYaw = 0, tiltPitch = 0, tiltYawT = 0, tiltPitchT = 0;
 let tiltYawV = 0, tiltPitchV = 0, baseGamma = null, baseBeta = null;
 const tulipScreen = [];
 const petalMsg = document.getElementById('petalMsg');
-let photoPressTimer = null;
+let photoTapTimer = null, photoTapCount = 0;
 petalMsg.addEventListener('pointerdown', e => {
   e.stopPropagation();
-  clearTimeout(photoPressTimer);
-  photoPressTimer = setTimeout(() => {
+  photoTapCount++;
+  if (photoTapCount === 2){
+    clearTimeout(photoTapTimer); photoTapCount = 0;
+    replayAll();
+    return;
+  }
+  clearTimeout(photoTapTimer);
+  photoTapTimer = setTimeout(() => {
+    photoTapCount = 0;
     if (petalMsg.classList.contains('photo') &&
         petalMsg.classList.contains('show'))
       petalMsg.classList.toggle('big');
-  }, 520);
+  }, 380);
 });
-petalMsg.addEventListener('pointerup', () => clearTimeout(photoPressTimer));
-petalMsg.addEventListener('pointercancel', () => clearTimeout(photoPressTimer));
 petalMsg.addEventListener('dblclick', e => { e.stopPropagation(); replayAll(); });
 addEventListener('deviceorientation', e => {
   if (e.gamma === null) return;
@@ -1404,6 +1409,7 @@ canvas.addEventListener('pointerdown', e => {
   }
 });
 function replayAll(){
+  clearTimeout(photoTapTimer); photoTapCount = 0;
   start = performance.now(); sceneClock = 0; caption.classList.remove('show');
   popTarget = 0;
   petalMsg.classList.remove('show','photo','big','dropping');
