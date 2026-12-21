@@ -88,7 +88,12 @@
     box-shadow:0 0 0 6px rgba(255,112,146,.14), 0 0 38px rgba(255,112,146,.55);
     animation:photoIn .9s cubic-bezier(.2,1.3,.3,1) both;
   }
-  #petalMsg .photoWrap { position:relative; display:inline-block; }
+  #petalMsg .photoWrap { position:relative; display:inline-block;
+    animation:petalOpen 1.6s cubic-bezier(.3,.8,.3,1) both; }
+  @keyframes petalOpen {
+    0% { clip-path:inset(46% 48% 46% 48% round 40px); }
+    45% { clip-path:inset(0 42% 0 42% round 34px); }
+    100% { clip-path:inset(0 0 0 0 round 18px); } }
   #petalMsg #mosaic {
     position:absolute; inset:0; width:100%; height:100%;
     border-radius:18px 34px 18px 34px; pointer-events:none;
@@ -846,12 +851,18 @@ const easeIO = u => u*u*(3-2*u);
 function bfFlyTo(to, dur, mode, now){
   bf.from = [...bf.pos]; bf.to = to; bf.t0 = now; bf.dur = dur; bf.mode = mode;
 }
+let lastTouchT = performance.now()/1000, shootStar = null, nextShoot = performance.now()/1000 + 30;
+addEventListener('pointerdown', () => { lastTouchT = performance.now()/1000;
+  if (bf.mode === 'sleep' || bf.mode === 'moonGo'){ bf.mode = 'orbit'; bf.nextLand = bf.sceneT + 8; } }, true);
 function bfUpdate(now, sec){
   const t = sec; bf.sceneT = sec;
   bf.prev = [...bf.pos];
   if (bf.mode === 'orbit'){
     bf.pos = bfOrbitPos(sec);
     bf.flapRate = 1;
+    if (performance.now()/1000 - lastTouchT > 45 && sec > INTRO){
+      bfFlyTo([-3.55, 3.75, 1.2], 2.6, 'moonGo', t);
+    }
     if (sec > INTRO && t > bf.nextLand && tulipHeads.length){
       const i = (Math.random()*tulipHeads.length)|0;
       const h = tulipHeads[i].head;
@@ -859,7 +870,7 @@ function bfUpdate(now, sec){
       bfFlyTo([h[0], h[1]+0.55, h[2]+0.35], 1.6, 'landGo', t);
     }
   } else if (bf.mode === 'landGo' || bf.mode === 'fetchGo' ||
-             bf.mode === 'deliver' || bf.mode === 'return' || bf.mode === 'putBack'){
+             bf.mode === 'deliver' || bf.mode === 'return' || bf.mode === 'putBack' || bf.mode === 'moonGo' || bf.mode === 'chase'){
     if (bf.mode === 'deliver') bf.to = bfPresentPos(0); // track centre live, no snap
     const u = clamp((t - bf.t0)/bf.dur, 0, 1), e = easeIO(u);
     const arc = Math.sin(Math.PI*u) * (bf.mode === 'deliver' ? 0.55 : 0.38);
@@ -869,7 +880,9 @@ function bfUpdate(now, sec){
               lerp(bf.from[2], bf.to[2], e) + bow];
     bf.flapRate = 1.25;
     if (u >= 1){
-      if (bf.mode === 'landGo'){ bf.mode = 'landed'; bf.t0 = t; }
+      if (bf.mode === 'moonGo'){ bf.mode = 'sleep'; bf.t0 = t; }
+      else if (bf.mode === 'chase'){ bf.mode = 'orbit'; bf.nextLand = t + 9; }
+      else if (bf.mode === 'landGo'){ bf.mode = 'landed'; bf.t0 = t; }
       else if (bf.mode === 'fetchGo'){
         bf.carry = true;
         bf.deliverStart = performance.now()/1000;
@@ -950,6 +963,9 @@ function bfUpdate(now, sec){
     bf.pos = [hx*2.5, 2.15 + hy*2.1, 2.6];
     bf.flapRate = 1.35;
     if (u >= 1){ bf.mode = 'orbit'; bf.nextLand = t + 12; }
+  } else if (bf.mode === 'sleep'){
+    bf.pos = [-3.55, 3.75 + 0.02*Math.sin(t*1.4), 1.2];
+    bf.flapRate = 0.05;
   } else if (bf.mode === 'trick'){
     bf.orbitBoost = 3.2;
     bf.pos = bfOrbitPos(sec);
@@ -1243,6 +1259,22 @@ function drawMosaic(){
 }
 function fxFrame(now){
   fxCtx.clearRect(0,0,fx.width,fx.height);
+  const nowS = performance.now()/1000;
+  if (!shootStar && nowS > nextShoot && bf.mode === 'orbit'){
+    shootStar = { x: innerWidth*0.85, y: innerHeight*0.10, t0: nowS };
+    bfFlyTo([2.6, 3.4, 2.2], 1.4, 'chase', bf.sceneT || 0);
+  }
+  if (shootStar){
+    const u = (nowS - shootStar.t0)/1.6;
+    if (u >= 1){ shootStar = null; nextShoot = nowS + 35 + Math.random()*25; }
+    else {
+      const x = shootStar.x - u*innerWidth*0.55, y = shootStar.y + u*innerHeight*0.22;
+      const g = fxCtx.createLinearGradient(x, y, x + 90, y - 36);
+      g.addColorStop(0,'rgba(255,255,255,.95)'); g.addColorStop(1,'rgba(255,255,255,0)');
+      fxCtx.strokeStyle = g; fxCtx.lineWidth = 2.4; fxCtx.lineCap = 'round';
+      fxCtx.beginPath(); fxCtx.moveTo(x, y); fxCtx.lineTo(x + 90, y - 36); fxCtx.stroke();
+    }
+  }
   if (dropPetal){
     const u = clamp((now - dropPetal.t0)/2800, 0, 1);
     const e = u*u;
@@ -1282,7 +1314,8 @@ function fxFrame(now){
     if (bf.mode === 'present'){
       petalMsg.style.left = (cx+sway) + 'px';
       petalMsg.style.top = (top + ph*0.52) + 'px';
-      petalMsg.style.transform = 'translate(-50%,-50%) scale(1)';
+      petalMsg.style.transform = 'translate(-50%,-50%) rotate(' +
+        (2.2*Math.sin(now/900)).toFixed(2) + 'deg)';
     } else if (bf.showPhoto && bf.mode === 'deliver'){
       const u = clamp((performance.now()/1000 - (bf.deliverStart||0))/1.35, 0, 1);
       const e = u*u*(3-2*u);
