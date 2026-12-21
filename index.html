@@ -70,7 +70,8 @@
     transform:translate(-50%,58vh) scale(.22) rotate(9deg) !important;
     transition:transform 2.8s cubic-bezier(.45,0,.85,.6), opacity 2.8s ease-in !important;
   }
-  #petalMsg.photo { width:auto; }
+  #petalMsg.photo { width:auto; pointer-events:auto; cursor:pointer; }
+  #petalMsg.photo.big img { width:min(80vw,430px); }
   #petalMsg.photo img {
     display:block; width:min(25.5vw,139px); height:auto;
     border-radius:18px 34px 18px 34px;
@@ -888,7 +889,7 @@ function bfUpdate(now, sec){
     if (t - bf.t0 > (bf.showPhoto ? 9 : 5.5)){
       if (bf.showPhoto){
         petalMsg.classList.add('dropping');
-        setTimeout(() => { petalMsg.classList.remove('show','dropping','photo');
+        setTimeout(() => { petalMsg.classList.remove('show','dropping','photo','big');
                            petalMsg.style.transform = ''; }, 2900);
       } else {
         petalMsg.classList.add('dropping');
@@ -934,6 +935,10 @@ let tiltYaw = 0, tiltPitch = 0, tiltYawT = 0, tiltPitchT = 0;
 let tiltYawV = 0, tiltPitchV = 0, baseGamma = null, baseBeta = null;
 const tulipScreen = [];
 const petalMsg = document.getElementById('petalMsg');
+petalMsg.addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  if (petalMsg.classList.contains('photo')) petalMsg.classList.toggle('big');
+});
 addEventListener('deviceorientation', e => {
   if (e.gamma === null) return;
   if (baseGamma === null){ baseGamma = e.gamma; baseBeta = e.beta ?? 45; }
@@ -1301,6 +1306,7 @@ function fxFrame(now){
 // calm ambient music (placeholder until his track) — soft arpeggio, starts on first touch
 let audioStarted = false, audioCtx = null, audioMaster = null;
 const visitedFlowers = new Set();
+const visitedItems = new Set();
 function startMusic(){
   if (audioStarted) return; audioStarted = true;
   try {
@@ -1372,6 +1378,7 @@ canvas.addEventListener('pointerdown', e => {
     setTimeout(() => { if (popTarget === 1) popTarget = 0; }, 900);
     bf.flower = best;
     visitedFlowers.add(best);
+    if (tulipHeads[best]) visitedItems.add(tulipHeads[best].item);
     bf.msg = FLOWER_MSGS[best % FLOWER_MSGS.length];
     bf.showPhoto = true; // example photo until flowers are divided
     bf.carry = false;
@@ -1510,7 +1517,14 @@ function frame(now){
     proj[o+5]=V00*nx + V02*nz;
     proj[o+6]=V10*nx + V11*ny + V12*nz;
     proj[o+7]=V20*nx + V21*ny + V22*nz;
-    proj[o+8]=P_COL[i3]; proj[o+9]=P_COL[i3+1]; proj[o+10]=P_COL[i3+2];
+    if (mat === TULIP_M && visitedItems.has(item)){
+      const lum = 0.35*P_COL[i3] + 0.45*P_COL[i3+1] + 0.20*P_COL[i3+2];
+      proj[o+8]   = (P_COL[i3]*0.45 + lum*0.55) * 0.82;
+      proj[o+9]   = (P_COL[i3+1]*0.45 + lum*0.55) * 0.82;
+      proj[o+10]  = (P_COL[i3+2]*0.45 + lum*0.55) * 0.82;
+    } else {
+      proj[o+8]=P_COL[i3]; proj[o+9]=P_COL[i3+1]; proj[o+10]=P_COL[i3+2];
+    }
     proj[o+11]=mat; proj[o+12]=fresh;
   }
   bfUpdate(now, seconds);
