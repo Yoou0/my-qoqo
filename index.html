@@ -1393,6 +1393,7 @@ canvas.addEventListener('dblclick', () => {
   petalMsg.classList.remove('show','photo','big','dropping');
   petalMsg.style.transform = '';
   bf.mode = 'orbit'; bf.carry = false; bf.showPhoto = false;
+  bf.pos = bfOrbitPos(0); bf.prev = [...bf.pos];
   bf.heartDone = false; bf.nextLand = 14; bf.orbitBoost = 1;
   dropPetal = null;
   visitedFlowers.clear(); visitedItems.clear();
