@@ -713,7 +713,7 @@ function resize(){
   const capTopCSS = captionTopCSS();
   const M = Math.max(10, H*0.03), cyCSS = H*0.44;
   const fit = Math.min((cyCSS - M)/U_TOP, (capTopCSS - M - cyCSS)/U_BOT);
-  focal = Math.min(W*CAM_D/6.25, fit) * DPR;
+  focal = Math.min(W*CAM_D/6.25, fit, H*CAM_D/9.5) * DPR;
   makeBackground();
   makeGlyphs();
 }
