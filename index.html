@@ -65,9 +65,14 @@
     text-shadow:0 1px 3px rgba(120,10,40,.95), 0 0 14px rgba(255,112,146,.75);
   }
   #petalMsg.show { opacity:1; }
+  #petalMsg.dropping {
+    opacity:0 !important;
+    transform:translate(-50%,58vh) scale(.22) rotate(9deg) !important;
+    transition:transform 2.8s cubic-bezier(.45,0,.85,.6), opacity 2.8s ease-in !important;
+  }
   #petalMsg.photo { width:auto; }
   #petalMsg.photo img {
-    display:block; width:min(46vw,225px); height:auto; max-height:36vh; object-fit:contain;
+    display:block; width:min(38vw,185px); height:auto;
     border-radius:18px 34px 18px 34px;
     border:2px solid rgba(255,170,190,.8);
     box-shadow:0 0 0 6px rgba(255,112,146,.14), 0 0 38px rgba(255,112,146,.55);
@@ -881,9 +886,18 @@ function bfUpdate(now, sec){
     bf.pos = bfPresentPos(0.07*Math.sin(t*2.6)*easeIO(clamp((t-bf.t0)/0.9,0,1)));
     bf.flapRate = 0.55;
     if (t - bf.t0 > (bf.showPhoto ? 9 : 5.5)){
-      petalMsg.classList.remove('show');
-      const h = tulipHeads[bf.flower].head;
-      bfFlyTo([h[0], h[1]+0.55, h[2]+0.35], 1.5, 'putBack', t);
+      if (bf.showPhoto){
+        petalMsg.classList.add('dropping');
+        setTimeout(() => { petalMsg.classList.remove('show','dropping','photo');
+                           petalMsg.style.transform = ''; }, 2900);
+      } else {
+        petalMsg.classList.remove('show');
+        dropPetal = { x: butterflyScreen.x,
+                      y: butterflyScreen.y + innerHeight*0.10,
+                      t0: performance.now() };
+      }
+      bf.carry = false; bf.showPhoto = false;
+      bf.mode = 'orbit'; bf.nextLand = t + 11 + Math.random()*7;
     }
   } else if (bf.mode === 'heart'){
     const u = clamp((t - bf.t0)/5.2, 0, 1);
@@ -1121,7 +1135,7 @@ function burst(x, y, n){
 }
 let butterflyScreen = { x: -999, y: -999, r: 44 };
 let trailTick = 0;
-let petalSprite = null;
+let petalSprite = null, dropPetal = null;
 function makePetalSprite(){
   const W = 720, H = 446;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -1182,6 +1196,20 @@ function drawMosaic(){
 }
 function fxFrame(now){
   fxCtx.clearRect(0,0,fx.width,fx.height);
+  if (dropPetal){
+    const u = clamp((now - dropPetal.t0)/2800, 0, 1);
+    const e = u*u;
+    const pw = innerWidth*0.46*(1-0.78*e), ph = pw*0.62;
+    const x = dropPetal.x + Math.sin(u*9)*innerWidth*0.05*(1-u);
+    const y = dropPetal.y + e*(innerHeight - dropPetal.y + ph);
+    fxCtx.save();
+    fxCtx.globalAlpha = 1-u*u;
+    fxCtx.translate(x, y);
+    fxCtx.rotate(Math.sin(u*7)*0.35);
+    if (petalSprite) fxCtx.drawImage(petalSprite, -pw/2, -ph/2, pw, ph);
+    fxCtx.restore();
+    if (u >= 1) dropPetal = null;
+  }
   if (bf.carry && butterflyScreen.x > 0){
     if (!petalSprite) petalSprite = makePetalSprite();
     const cx = butterflyScreen.x, top = butterflyScreen.y + butterflyScreen.r*0.40;
