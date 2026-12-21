@@ -71,6 +71,7 @@
     transition:transform 2.8s cubic-bezier(.45,0,.85,.6), opacity 2.8s ease-in !important;
   }
   #petalMsg.photo { width:auto; pointer-events:auto; cursor:pointer; }
+  #petalMsg.photo img { transition:width .55s cubic-bezier(.2,1.2,.3,1); }
   #petalMsg.photo.big img { width:min(80vw,430px); }
   #petalMsg.photo img {
     display:block; width:min(25.5vw,139px); height:auto;
@@ -855,6 +856,9 @@ function bfUpdate(now, sec){
         if (bf.showPhoto){
           petalMsg.innerHTML = '<div class="photoWrap"><img src="' + FLOWER_PHOTOS[(photoCounter++) % FLOWER_PHOTOS.length] +
             '" alt=""><canvas id="mosaic"></canvas></div>';
+          clearTimeout(dropTimer);
+          petalMsg.classList.remove('dropping','big');
+          petalMsg.style.transform = '';
           petalMsg.classList.add('photo','show');
           drawMosaic();
         }
@@ -889,11 +893,13 @@ function bfUpdate(now, sec){
     if (t - bf.t0 > (bf.showPhoto ? 9 : 5.5)){
       if (bf.showPhoto){
         petalMsg.classList.add('dropping');
-        setTimeout(() => { petalMsg.classList.remove('show','dropping','photo','big');
+        clearTimeout(dropTimer);
+        dropTimer = setTimeout(() => { petalMsg.classList.remove('show','dropping','photo','big');
                            petalMsg.style.transform = ''; }, 2900);
       } else {
         petalMsg.classList.add('dropping');
-        setTimeout(() => { petalMsg.classList.remove('show','dropping');
+        clearTimeout(dropTimer);
+        dropTimer = setTimeout(() => { petalMsg.classList.remove('show','dropping');
                            petalMsg.style.transform = ''; }, 2900);
         dropPetal = { x: butterflyScreen.x,
                       y: butterflyScreen.y + innerHeight*0.10,
@@ -1316,7 +1322,7 @@ function fxFrame(now){
 let audioStarted = false, audioCtx = null, audioMaster = null;
 const visitedFlowers = new Set();
 const visitedItems = new Set();
-let photoCounter = 0;
+let photoCounter = 0, dropTimer = null;
 function startMusic(){
   if (audioStarted) return; audioStarted = true;
   try {
