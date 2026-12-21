@@ -1399,7 +1399,12 @@ function replayAll(){
   start = performance.now(); sceneClock = 0; caption.classList.remove('show');
   popTarget = 0;
   petalMsg.classList.remove('show','photo','big','dropping');
+  petalMsg.style.transition = 'none';
+  petalMsg.style.opacity = '0';
+  petalMsg.innerHTML = '';
   petalMsg.style.transform = '';
+  requestAnimationFrame(() => { petalMsg.style.transition = '';
+                                petalMsg.style.opacity = ''; });
   bf.mode = 'orbit'; bf.carry = false; bf.showPhoto = false;
   bf.pos = bfOrbitPos(0); bf.prev = [...bf.pos];
   bf.heartDone = false; bf.nextLand = 14; bf.orbitBoost = 1;
