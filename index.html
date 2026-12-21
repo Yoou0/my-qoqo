@@ -1373,7 +1373,7 @@ canvas.addEventListener('pointerdown', e => {
     bf.flower = best;
     visitedFlowers.add(best);
     bf.msg = FLOWER_MSGS[best % FLOWER_MSGS.length];
-    bf.showPhoto = visitedFlowers.size === 1; // example photo on first opened flower
+    bf.showPhoto = true; // example photo until flowers are divided
     bf.carry = false;
     petalMsg.classList.remove('show');
     bfFlyTo([th.head[0], th.head[1]+0.42, th.head[2]+0.30], 1.15, 'fetchGo',
