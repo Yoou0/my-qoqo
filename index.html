@@ -853,7 +853,7 @@ function bfUpdate(now, sec){
         bf.carry = true;
         bf.deliverStart = performance.now()/1000;
         if (bf.showPhoto){
-          petalMsg.innerHTML = '<div class="photoWrap"><img src="' + FLOWER_PHOTOS[(visitedFlowers.size-1) % FLOWER_PHOTOS.length] +
+          petalMsg.innerHTML = '<div class="photoWrap"><img src="' + FLOWER_PHOTOS[(photoCounter++) % FLOWER_PHOTOS.length] +
             '" alt=""><canvas id="mosaic"></canvas></div>';
           petalMsg.classList.add('photo','show');
           drawMosaic();
@@ -1316,6 +1316,7 @@ function fxFrame(now){
 let audioStarted = false, audioCtx = null, audioMaster = null;
 const visitedFlowers = new Set();
 const visitedItems = new Set();
+let photoCounter = 0;
 function startMusic(){
   if (audioStarted) return; audioStarted = true;
   try {
@@ -1410,7 +1411,7 @@ function replayAll(){
   bf.pos = bfOrbitPos(0); bf.prev = [...bf.pos];
   bf.heartDone = false; bf.nextLand = 14; bf.orbitBoost = 1;
   dropPetal = null;
-  visitedFlowers.clear(); visitedItems.clear();
+  visitedFlowers.clear(); visitedItems.clear(); photoCounter = 0;
 }
 canvas.addEventListener('dblclick', replayAll);
 let lastDraw = 0, sceneClock = 0, lastNow = 0;
