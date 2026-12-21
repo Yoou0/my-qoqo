@@ -82,7 +82,7 @@
   #petalMsg.photo img { transition:width .55s cubic-bezier(.2,1.2,.3,1); }
   #petalMsg.photo.big img { width:min(80vw,430px); }
   #petalMsg.photo img {
-    display:block; width:var(--photoW, min(25.5vw,139px)); height:auto;
+    display:block; width:min(25.5vw,139px); height:auto;
     border-radius:18px 34px 18px 34px;
     border:2px solid rgba(255,170,190,.8);
     box-shadow:0 0 0 6px rgba(255,112,146,.14), 0 0 38px rgba(255,112,146,.55);
@@ -1186,9 +1186,8 @@ function burst(x, y, n){
 let butterflyScreen = { x: -999, y: -999, r: 44 };
 let trailTick = 0;
 let petalSprite = null, dropPetal = null;
-const PETAL_AR = 1.50;   // fix 1: the petal is portrait, like the photo it carries
 function makePetalSprite(){
-  const W = 520, H = 780;
+  const W = 720, H = 446;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   const path = new Path2D();
@@ -1250,7 +1249,7 @@ function fxFrame(now){
   if (dropPetal){
     const u = clamp((now - dropPetal.t0)/2800, 0, 1);
     const e = u*u;
-    const pw = Math.min(innerWidth*0.46, 240)*(1-0.78*e), ph = pw*PETAL_AR;
+    const pw = innerWidth*0.46*(1-0.78*e), ph = pw*0.62;
     const x = dropPetal.x + Math.sin(u*9)*innerWidth*0.05*(1-u);
     const y = dropPetal.y + e*(innerHeight - dropPetal.y + ph);
     fxCtx.save();
@@ -1267,12 +1266,7 @@ function fxFrame(now){
     const scale = bf.mode === 'present'
       ? 0.55 + 0.45*easeIO(clamp((performance.now()/1000 - bf.presentStart)/0.9,0,1))
       : 0.55;
-    // fix 1: one number drives the petal and the photo card, and the petal stays out of the caption
-    const petalMax = Math.max(96, Math.min(innerWidth*0.46, 240));
-    let pw = petalMax*scale, ph = pw*PETAL_AR;
-    const avail = captionTopCSS() - 10 - top;
-    if (ph > avail){ ph = Math.max(72, avail); pw = ph/PETAL_AR; }
-    petalMsg.style.setProperty('--photoW', (pw*0.60).toFixed(1) + 'px');
+    const pw = innerWidth*0.46*scale, ph = pw*0.62;
     const sway = Math.sin(now/420)*pw*0.02;
     fxCtx.save();
     fxCtx.strokeStyle = 'rgba(30,26,44,.95)';
@@ -1290,13 +1284,13 @@ function fxFrame(now){
     fxCtx.restore();
     if (bf.mode === 'present'){
       petalMsg.style.left = (cx+sway) + 'px';
-      petalMsg.style.top = (top + ph*0.50) + 'px';
+      petalMsg.style.top = (top + ph*0.52) + 'px';
       petalMsg.style.transform = 'translate(-50%,-50%) scale(1)';
     } else if (bf.showPhoto && bf.mode === 'deliver'){
       const u = clamp((performance.now()/1000 - (bf.deliverStart||0))/1.35, 0, 1);
       const e = u*u*(3-2*u);
       petalMsg.style.left = (cx+sway) + 'px';
-      petalMsg.style.top = (top + ph*0.50) + 'px';
+      petalMsg.style.top = (top + ph*0.52) + 'px';
       petalMsg.style.transform =
         'translate(-50%,-50%) scale(' + (0.30 + 0.70*e).toFixed(3) + ')';
     }
@@ -1414,7 +1408,6 @@ canvas.addEventListener('pointerdown', e => {
   }
   if (best >= 0){
     const th = tulipHeads[best];
-    popItem = th.item; popHead = th; popTarget = 1;   // fix 5: the tulip pops on the tap, not a second later
     setTimeout(() => { if (popTarget === 1) popTarget = 0; }, 900);
     bf.flower = best;
     visitedFlowers.add(best);
