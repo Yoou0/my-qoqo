@@ -936,7 +936,7 @@ function bfUpdate(now, sec){
                            petalMsg.style.transform = ''; }, 2900);
         dropPetal = { x: butterflyScreen.x,
                       y: butterflyScreen.y + innerHeight*0.10,
-                      t0: performance.now() , pw: (petalMsg.offsetWidth||120)+12, ph: (petalMsg.offsetHeight||80)+12};
+                      t0: performance.now() , pw: petalMsg.offsetWidth||120, ph: petalMsg.offsetHeight||80};
       }
       bf.carry = false; bf.showPhoto = false;
       if (visitedFlowers.size >= 12 && !bf.heartDone){
@@ -950,9 +950,10 @@ function bfUpdate(now, sec){
           petalMsg.classList.add('show');
           setTimeout(() => petalMsg.classList.remove('show'), 5600);
         }, 2900);
-        bf.mode = 'orbit'; bf.nextLand = t + 30;
+        bfFlyTo(bfOrbitPos(sec), 1.6, 'return', t); bf.nextLand = t + 30;
       } else {
-        bf.mode = 'orbit'; bf.nextLand = t + 11 + Math.random()*7;
+        bfFlyTo(bfOrbitPos(sec), 1.6, 'return', t);
+        bf.nextLand = t + 11 + Math.random()*7;
       }
     }
   } else if (bf.mode === 'heart'){
@@ -1297,7 +1298,7 @@ function fxFrame(now){
         ? 0.30 + 0.70*easeIO(clamp((performance.now()/1000 - (bf.deliverStart||0))/1.35,0,1))
         : 0.55;
     const cw = petalMsg.offsetWidth || 120, ch = petalMsg.offsetHeight || 80;
-    const pw = (cw+12)*scale, ph = (ch+12)*scale;
+    const pw = cw*scale, ph = ch*scale;
     const sway = Math.sin(now/420)*pw*0.02;
     fxCtx.save();
     fxCtx.strokeStyle = 'rgba(30,26,44,.95)';
