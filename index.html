@@ -950,13 +950,11 @@ petalMsg.addEventListener('pointerdown', e => {
     replayAll();
     return;
   }
+  if (petalMsg.classList.contains('photo') &&
+      petalMsg.classList.contains('show'))
+    petalMsg.classList.toggle('big');
   clearTimeout(photoTapTimer);
-  photoTapTimer = setTimeout(() => {
-    photoTapCount = 0;
-    if (petalMsg.classList.contains('photo') &&
-        petalMsg.classList.contains('show'))
-      petalMsg.classList.toggle('big');
-  }, 380);
+  photoTapTimer = setTimeout(() => { photoTapCount = 0; }, 380);
 });
 petalMsg.addEventListener('dblclick', e => { e.stopPropagation(); replayAll(); });
 addEventListener('deviceorientation', e => {
