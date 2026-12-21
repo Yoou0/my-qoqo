@@ -1292,7 +1292,7 @@ function fxFrame(now){
   }
   if (bf.carry && butterflyScreen.x > 0){
     if (!petalSprite) petalSprite = makePetalSprite();
-    const cx = butterflyScreen.x, top = butterflyScreen.y + butterflyScreen.r*0.40;
+    const cx = butterflyScreen.x, top = butterflyScreen.y + butterflyScreen.r*0.62;
     const scale = bf.mode === 'present' ? 1
       : bf.mode === 'deliver'
         ? 0.30 + 0.70*easeIO(clamp((performance.now()/1000 - (bf.deliverStart||0))/1.35,0,1))
@@ -1305,7 +1305,7 @@ function fxFrame(now){
     fxCtx.lineWidth = 2.2*scale+0.6; fxCtx.lineCap = 'round';
     for (const sgn of [1,-1]){
       fxCtx.beginPath();
-      fxCtx.moveTo(cx + sgn*butterflyScreen.r*0.10, butterflyScreen.y + butterflyScreen.r*0.30);
+      fxCtx.moveTo(cx + sgn*butterflyScreen.r*0.08, butterflyScreen.y + butterflyScreen.r*0.48);
       fxCtx.quadraticCurveTo(cx + sway*0.5 + sgn*pw*0.18, top + ph*0.02,
                              cx + sway + sgn*pw*0.22, top + ph*0.06);
       fxCtx.stroke();
