@@ -840,10 +840,27 @@ function bfPresentPos(bob){
           V[0][1]*vx + V[1][1]*vy + V[2][1]*vz,
           V[0][2]*vx + V[1][2]*vy + V[2][2]*vz];
 }
+function bfScreenPos(mx, my, vz){
+  const sc = (focal/DPR)/(CAM_D - vz);
+  const vx = (mx - innerWidth/2)/sc;
+  const vy = CENTER_H + (innerHeight*0.44 - my)/sc;
+  if (!lastView) return [vx, vy, vz];
+  const V = lastView;
+  return [V[0][0]*vx + V[1][0]*vy + V[2][0]*vz,
+          V[0][1]*vx + V[1][1]*vy + V[2][1]*vz,
+          V[0][2]*vx + V[1][2]*vy + V[2][2]*vz];
+}
+function bfMoonPos(){
+  // sleep ON the moon disc (top-left), wherever it is on this screen:
+  // moon centre/radius mirror drawSky, target = its lower-right edge
+  const R = Math.min(innerWidth*0.066, innerHeight*0.09);
+  return bfScreenPos(Math.max(innerWidth*0.115, R*1.25) + R*0.55,
+                     Math.max(innerHeight*0.082, R*1.2) + R*0.80, 1.2);
+}
 function bfOrbitPos(sec){
   const phase = TAU*sec/LOOP;
   const early = sec < INTRO ? Math.max(0, (INTRO-sec)/INTRO) : 0;
-  const orbit = phase*bf.orbitBoost - TAU*1.3*Math.pow(early,1.6);
+  const orbit = phase*bf.orbitBoost + (bf.orbitOff || 0) - TAU*1.3*Math.pow(early,1.6);
   const height = 1.75 + 0.28*Math.sin(2*phase+0.6) + 0.10*Math.sin(5*phase);
   // front arc only: never passes through or behind the bouquet
   return [2.95*Math.sin(orbit) - 5.0*Math.pow(early,7),
@@ -855,8 +872,12 @@ function bfFlyTo(to, dur, mode, now){
   bf.from = [...bf.pos]; bf.to = to; bf.t0 = now; bf.dur = dur; bf.mode = mode;
 }
 let lastTouchT = performance.now()/1000, shootStar = null, nextShoot = performance.now()/1000 + 30;
+let finaleTimers = [];
+const later = (fn, ms) => finaleTimers.push(setTimeout(fn, ms));
 addEventListener('pointerdown', () => { lastTouchT = performance.now()/1000;
-  if (bf.mode === 'sleep' || bf.mode === 'moonGo'){ bf.mode = 'orbit'; bf.nextLand = bf.sceneT + 8; } }, true);
+  if (bf.mode === 'sleep' || bf.mode === 'moonGo'){
+    bfFlyTo(bfOrbitPos((bf.sceneT || 0) + 1.6), 1.6, 'return', bf.sceneT || 0);
+    bf.nextLand = (bf.sceneT || 0) + 9; } }, true);
 function bfUpdate(now, sec){
   const t = sec; bf.sceneT = sec;
   bf.prev = [...bf.pos];
@@ -864,7 +885,7 @@ function bfUpdate(now, sec){
     bf.pos = bfOrbitPos(sec);
     bf.flapRate = 1;
     if (performance.now()/1000 - lastTouchT > 45 && sec > INTRO){
-      bfFlyTo([-3.55, 3.75, 1.2], 2.6, 'moonGo', t);
+      bfFlyTo(bfMoonPos(), 2.6, 'moonGo', t);
     }
     if (sec > INTRO && t > bf.nextLand && tulipHeads.length){
       const i = (Math.random()*tulipHeads.length)|0;
@@ -875,6 +896,7 @@ function bfUpdate(now, sec){
   } else if (bf.mode === 'landGo' || bf.mode === 'fetchGo' ||
              bf.mode === 'deliver' || bf.mode === 'return' || bf.mode === 'putBack' || bf.mode === 'moonGo' || bf.mode === 'chase'){
     if (bf.mode === 'deliver') bf.to = bfPresentPos(0); // track centre live, no snap
+    if (bf.mode === 'moonGo') bf.to = bfMoonPos(); // track the moon live
     const u = clamp((t - bf.t0)/bf.dur, 0, 1), e = easeIO(u);
     const arc = Math.sin(Math.PI*u) * (bf.mode === 'deliver' ? 0.55 : 0.38);
     const bow = Math.sin(Math.PI*u) * (bf.mode === 'deliver' ? 0.25 : 1.0);
@@ -884,7 +906,7 @@ function bfUpdate(now, sec){
     bf.flapRate = 1.25;
     if (u >= 1){
       if (bf.mode === 'moonGo'){ bf.mode = 'sleep'; bf.t0 = t; }
-      else if (bf.mode === 'chase'){ bf.mode = 'orbit'; bf.nextLand = t + 9; }
+      else if (bf.mode === 'chase'){ bfFlyTo(bfOrbitPos(sec + 1.4), 1.4, 'return', t); bf.nextLand = t + 10; }
       else if (bf.mode === 'landGo'){ bf.mode = 'landed'; bf.t0 = t; }
       else if (bf.mode === 'fetchGo'){
         bf.carry = true;
@@ -914,8 +936,8 @@ function bfUpdate(now, sec){
       } else if (visitedFlowers.size >= 12 && !bf.heartDone){
         bf.heartDone = true; bf.mode = 'heart'; bf.t0 = t; bf.carry = false;
         petalMsg.textContent = 'كل الورد خلص… ولسه بحبك أكتر';
-        setTimeout(() => petalMsg.classList.add('show'), 2600);
-        setTimeout(() => petalMsg.classList.remove('show'), 8200);
+        later(() => petalMsg.classList.add('show'), 2600);
+        later(() => petalMsg.classList.remove('show'), 8200);
       } else { bf.mode = 'orbit'; bf.carry = false; bf.nextLand = t + 11 + Math.random()*7; }
     }
   } else if (bf.mode === 'landed'){
@@ -931,14 +953,14 @@ function bfUpdate(now, sec){
       bf.carry = false; bf.showPhoto = false;
       if (visitedFlowers.size >= 12 && !bf.heartDone){
         bf.heartDone = true;
-        setTimeout(() => {
+        later(() => {
           bf.mode = 'heart'; bf.t0 = bf.sceneT || 0;
           petalMsg.textContent = 'كل الورد خلص… ولسه بحبك أكتر';
           petalMsg.classList.remove('dropping','photo');
           petalMsg.style.transform = '';
           petalMsg.style.left = '50%'; petalMsg.style.top = '30%';
           petalMsg.classList.add('show');
-          setTimeout(() => petalMsg.classList.remove('show'), 5600);
+          later(() => petalMsg.classList.remove('show'), 5600);
         }, 2900);
         bfFlyTo(bfOrbitPos(sec), 1.6, 'return', t); bf.nextLand = t + 30;
       } else {
@@ -953,15 +975,18 @@ function bfUpdate(now, sec){
     const hy = (13*Math.cos(a) - 5*Math.cos(2*a) - 2*Math.cos(3*a) - Math.cos(4*a))/17;
     bf.pos = [hx*2.5, 2.15 + hy*2.1, 2.6];
     bf.flapRate = 1.35;
-    if (u >= 1){ bf.mode = 'orbit'; bf.nextLand = t + 12; }
+    if (u >= 1){ bfFlyTo(bfOrbitPos(sec + 1.6), 1.6, 'return', t); bf.nextLand = t + 13; }
   } else if (bf.mode === 'sleep'){
-    bf.pos = [-3.55, 3.75 + 0.02*Math.sin(t*1.4), 1.2];
+    bf.pos = bfMoonPos();
+    bf.pos[1] += 0.02*Math.sin(t*1.4);
     bf.flapRate = 0.05;
   } else if (bf.mode === 'trick'){
     bf.orbitBoost = 3.2;
     bf.pos = bfOrbitPos(sec);
     bf.flapRate = 1.7;
-    if (t - bf.t0 > 2.2){ bf.mode = 'orbit'; bf.orbitBoost = 1; }
+    if (t - bf.t0 > 2.2){
+      bf.orbitOff = (bf.orbitOff || 0) + (TAU*sec/LOOP)*(3.2 - 1);
+      bf.mode = 'orbit'; bf.orbitBoost = 1; }
   }
 }
 let tiltYaw = 0, tiltPitch = 0, tiltYawT = 0, tiltPitchT = 0;
@@ -1274,7 +1299,7 @@ function fxFrame(now){
   const nowS = performance.now()/1000;
   if (!shootStar && nowS > nextShoot && bf.mode === 'orbit'){
     shootStar = { x: innerWidth*0.85, y: innerHeight*0.10, t0: nowS };
-    bfFlyTo([2.6, 3.4, 2.2], 1.4, 'chase', bf.sceneT || 0);
+    bfFlyTo(bfScreenPos(innerWidth*0.78, innerHeight*0.13, 2.2), 1.4, 'chase', bf.sceneT || 0);
   }
   if (shootStar){
     const u = (nowS - shootStar.t0)/1.6;
@@ -1449,6 +1474,7 @@ canvas.addEventListener('pointerdown', e => {
   }
   if (best < 0 && (bf.mode === 'orbit' || bf.mode === 'landed') &&
       Math.hypot(e.clientX - butterflyScreen.x, e.clientY - butterflyScreen.y) < butterflyScreen.r * 0.6){
+    bf.orbitOff = (bf.orbitOff || 0) + (TAU*sceneClock/LOOP)*(1 - 3.2);
     bf.mode = 'trick'; bf.t0 = sceneClock;
     return;
   }
@@ -1480,6 +1506,8 @@ function captionTopCSS(){
   return (r && r.top > 0) ? r.top : innerHeight*0.84;
 }
 function replayAll(){
+  finaleTimers.forEach(clearTimeout); finaleTimers = [];
+  document.querySelectorAll('.petalClone').forEach(c => c.remove());
   start = performance.now(); sceneClock = 0; caption.classList.remove('show');
   petalMsg.classList.remove('show','photo','big','dropping');
   petalMsg.style.transition = 'none';
@@ -1490,7 +1518,7 @@ function replayAll(){
                                 petalMsg.style.opacity = ''; });
   bf.mode = 'orbit'; bf.carry = false; bf.showPhoto = false;
   bf.pos = bfOrbitPos(0); bf.prev = [...bf.pos];
-  bf.heartDone = false; bf.nextLand = 14; bf.orbitBoost = 1;
+  bf.heartDone = false; bf.nextLand = 14; bf.orbitBoost = 1; bf.orbitOff = 0;
   dropPetal = null;
   visitedFlowers.clear(); visitedItems.clear(); photoCounter = 0;
 }
