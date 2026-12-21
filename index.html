@@ -935,9 +935,17 @@ let tiltYaw = 0, tiltPitch = 0, tiltYawT = 0, tiltPitchT = 0;
 let tiltYawV = 0, tiltPitchV = 0, baseGamma = null, baseBeta = null;
 const tulipScreen = [];
 const petalMsg = document.getElementById('petalMsg');
+let lastPhotoTap = 0;
 petalMsg.addEventListener('pointerdown', e => {
   e.stopPropagation();
-  if (petalMsg.classList.contains('photo')) petalMsg.classList.toggle('big');
+  const now = performance.now();
+  if (now - lastPhotoTap < 380){ lastPhotoTap = 0; replayAll(); return; }
+  lastPhotoTap = now;
+  setTimeout(() => {
+    if (lastPhotoTap && performance.now() - lastPhotoTap >= 380 &&
+        petalMsg.classList.contains('photo'))
+      petalMsg.classList.toggle('big');
+  }, 390);
 });
 addEventListener('deviceorientation', e => {
   if (e.gamma === null) return;
@@ -1387,7 +1395,7 @@ canvas.addEventListener('pointerdown', e => {
             sceneClock);
   }
 });
-canvas.addEventListener('dblclick', () => {
+function replayAll(){
   start = performance.now(); sceneClock = 0; caption.classList.remove('show');
   popTarget = 0;
   petalMsg.classList.remove('show','photo','big','dropping');
@@ -1397,7 +1405,8 @@ canvas.addEventListener('dblclick', () => {
   bf.heartDone = false; bf.nextLand = 14; bf.orbitBoost = 1;
   dropPetal = null;
   visitedFlowers.clear(); visitedItems.clear();
-});
+}
+canvas.addEventListener('dblclick', replayAll);
 let lastDraw = 0, sceneClock = 0, lastNow = 0;
 const buf = {};
 function getBuf(total){
