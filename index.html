@@ -825,7 +825,7 @@ function bfFlyTo(to, dur, mode, now){
   bf.from = [...bf.pos]; bf.to = to; bf.t0 = now; bf.dur = dur; bf.mode = mode;
 }
 function bfUpdate(now, sec){
-  const t = sec;
+  const t = sec; bf.sceneT = sec;
   bf.prev = [...bf.pos];
   if (bf.mode === 'orbit'){
     bf.pos = bfOrbitPos(sec);
@@ -891,13 +891,29 @@ function bfUpdate(now, sec){
         setTimeout(() => { petalMsg.classList.remove('show','dropping','photo');
                            petalMsg.style.transform = ''; }, 2900);
       } else {
-        petalMsg.classList.remove('show');
+        petalMsg.classList.add('dropping');
+        setTimeout(() => { petalMsg.classList.remove('show','dropping');
+                           petalMsg.style.transform = ''; }, 2900);
         dropPetal = { x: butterflyScreen.x,
                       y: butterflyScreen.y + innerHeight*0.10,
                       t0: performance.now() };
       }
       bf.carry = false; bf.showPhoto = false;
-      bf.mode = 'orbit'; bf.nextLand = t + 11 + Math.random()*7;
+      if (visitedFlowers.size >= 12 && !bf.heartDone){
+        bf.heartDone = true;
+        setTimeout(() => {
+          bf.mode = 'heart'; bf.t0 = bf.sceneT || 0;
+          petalMsg.textContent = 'كل الورد خلص… ولسه بحبك أكتر';
+          petalMsg.classList.remove('dropping','photo');
+          petalMsg.style.transform = '';
+          petalMsg.style.left = '50%'; petalMsg.style.top = '30%';
+          petalMsg.classList.add('show');
+          setTimeout(() => petalMsg.classList.remove('show'), 5600);
+        }, 2900);
+        bf.mode = 'orbit'; bf.nextLand = t + 30;
+      } else {
+        bf.mode = 'orbit'; bf.nextLand = t + 11 + Math.random()*7;
+      }
     }
   } else if (bf.mode === 'heart'){
     const u = clamp((t - bf.t0)/5.2, 0, 1);
