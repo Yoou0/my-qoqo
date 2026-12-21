@@ -923,7 +923,7 @@ function bfUpdate(now, sec){
                            petalMsg.style.transform = ''; }, 2900);
         dropPetal = { x: butterflyScreen.x,
                       y: butterflyScreen.y + innerHeight*0.10,
-                      t0: performance.now() , pw: Math.max((petalMsg.offsetWidth||120)*1.45,110), ph: Math.max((petalMsg.offsetHeight||80)*1.38,90)};
+                      t0: performance.now() , pw: (petalMsg.offsetWidth||120)+16, ph: (petalMsg.offsetHeight||80)+16};
       }
       bf.carry = false; bf.showPhoto = false;
       if (visitedFlowers.size >= 12 && !bf.heartDone){
@@ -1190,9 +1190,7 @@ function makePetalSprite(){
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   const path = new Path2D();
-  path.moveTo(W/2, 6);
-  path.bezierCurveTo(W*0.98, H*0.16, W*0.92, H*0.72, W/2, H-6);
-  path.bezierCurveTo(W*0.08, H*0.72, W*0.02, H*0.16, W/2, 6);
+  path.roundRect(3, 3, W-6, H-6, [130, 70, 130, 70]);
   ctx.clip(path);
   const grad = ctx.createLinearGradient(0,0,0,H);
   grad.addColorStop(0,'rgba(160,14,52,.92)');
@@ -1266,7 +1264,7 @@ function fxFrame(now){
       ? 0.55 + 0.45*easeIO(clamp((performance.now()/1000 - bf.presentStart)/0.9,0,1))
       : 0.55;
     const cw = petalMsg.offsetWidth || 120, ch = petalMsg.offsetHeight || 80;
-    const pw = Math.max(cw*1.45, 110)*scale, ph = Math.max(ch*1.38, pw*0.5);
+    const pw = (cw+16)*scale, ph = (ch+16)*scale;
     const sway = Math.sin(now/420)*pw*0.02;
     fxCtx.save();
     fxCtx.strokeStyle = 'rgba(30,26,44,.95)';
