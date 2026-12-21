@@ -923,7 +923,7 @@ function bfUpdate(now, sec){
                            petalMsg.style.transform = ''; }, 2900);
         dropPetal = { x: butterflyScreen.x,
                       y: butterflyScreen.y + innerHeight*0.10,
-                      t0: performance.now() , pw: (petalMsg.offsetWidth||120)+16, ph: (petalMsg.offsetHeight||80)+16};
+                      t0: performance.now() , pw: (petalMsg.offsetWidth||120)+12, ph: (petalMsg.offsetHeight||80)+12};
       }
       bf.carry = false; bf.showPhoto = false;
       if (visitedFlowers.size >= 12 && !bf.heartDone){
@@ -1260,11 +1260,12 @@ function fxFrame(now){
   if (bf.carry && butterflyScreen.x > 0){
     if (!petalSprite) petalSprite = makePetalSprite();
     const cx = butterflyScreen.x, top = butterflyScreen.y + butterflyScreen.r*0.40;
-    const scale = bf.mode === 'present'
-      ? 0.55 + 0.45*easeIO(clamp((performance.now()/1000 - bf.presentStart)/0.9,0,1))
-      : 0.55;
+    const scale = bf.mode === 'present' ? 1
+      : bf.mode === 'deliver'
+        ? 0.30 + 0.70*easeIO(clamp((performance.now()/1000 - (bf.deliverStart||0))/1.35,0,1))
+        : 0.55;
     const cw = petalMsg.offsetWidth || 120, ch = petalMsg.offsetHeight || 80;
-    const pw = (cw+16)*scale, ph = (ch+16)*scale;
+    const pw = (cw+12)*scale, ph = (ch+12)*scale;
     const sway = Math.sin(now/420)*pw*0.02;
     fxCtx.save();
     fxCtx.strokeStyle = 'rgba(30,26,44,.95)';
