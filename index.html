@@ -64,7 +64,7 @@
   #caption.show .cursor { animation:charIn .3s both, blink 1.1s step-end infinite; animation-delay:var(--d, 0s), calc(var(--d, 0s) + .3s); }
   @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
   #fx { position:fixed; inset:0; pointer-events:none; }
-  #petalMsg {
+  #petalMsg, .petalClone {
     position:fixed; left:50%; top:56%; transform:translate(-50%,-50%);
     width:min(33vw,138px); text-align:center; font-family:'Segoe UI',system-ui,-apple-system,'qoqo-ar','Noto Kufi Arabic',sans-serif; letter-spacing:0; white-space:normal; box-sizing:border-box; direction:rtl;
     color:#fff5f7; font-size:14.5px; font-weight:800; line-height:1.65; pointer-events:none;
@@ -72,29 +72,32 @@
     opacity:0; transition:opacity .55s ease;
     text-shadow:0 1px 3px rgba(120,10,40,.95), 0 0 14px rgba(255,112,146,.75);
   }
-  #petalMsg.show { opacity:1; }
-  #petalMsg.dropping {
+  #petalMsg.show, .petalClone.show { opacity:1; }
+  #petalMsg.dropping, .petalClone.dropping {
     opacity:0 !important;
     transform:translate(-50%,58vh) scale(.22) rotate(9deg) !important;
-    transition:transform 2.8s cubic-bezier(.45,0,.85,.6), opacity 2.8s ease-in !important;
+    transition:transform 2.8s cubic-bezier(.45,0,.85,.6), opacity 2.8s cubic-bezier(.55,0,.9,.55) !important;
   }
-  #petalMsg.photo { width:auto; pointer-events:auto; cursor:pointer; }
-  #petalMsg.photo img { transition:width .55s cubic-bezier(.2,1.2,.3,1); }
-  #petalMsg.photo.big img { width:min(80vw,430px); }
-  #petalMsg.photo img {
+  #petalMsg.photo, .petalClone.photo { width:auto; pointer-events:auto; cursor:pointer; }
+  .petalClone { pointer-events:none !important; }
+  .petalClone .photoWrap, .petalClone.photo img { animation:none !important; }
+  .petalClone #mosaic { display:none !important; }
+  #petalMsg.photo img, .petalClone.photo img { transition:width .55s cubic-bezier(.2,1.2,.3,1); }
+  #petalMsg.photo.big img, .petalClone.photo.big img { width:min(80vw,430px); }
+  #petalMsg.photo img, .petalClone.photo img {
     display:block; width:min(25.5vw,139px); height:auto;
     border-radius:18px 34px 18px 34px;
     border:2px solid rgba(255,170,190,.8);
     box-shadow:0 0 0 6px rgba(255,112,146,.14), 0 0 38px rgba(255,112,146,.55);
     animation:photoIn .9s cubic-bezier(.2,1.3,.3,1) both;
   }
-  #petalMsg .photoWrap { position:relative; display:inline-block;
+  #petalMsg .photoWrap, .petalClone .photoWrap { position:relative; display:inline-block;
     animation:petalOpen 1.6s cubic-bezier(.3,.8,.3,1) both; }
   @keyframes petalOpen {
     0% { clip-path:inset(46% 48% 46% 48% round 40px); }
     45% { clip-path:inset(0 42% 0 42% round 34px); }
     100% { clip-path:inset(0 0 0 0 round 18px); } }
-  #petalMsg #mosaic {
+  #petalMsg #mosaic, .petalClone #mosaic {
     position:absolute; inset:0; width:100%; height:100%;
     border-radius:18px 34px 18px 34px; pointer-events:none;
     animation:mosaicOut 2.6s ease 0.9s both;
@@ -924,20 +927,7 @@ function bfUpdate(now, sec){
     bf.pos = bfPresentPos(0.07*Math.sin(t*2.6)*easeIO(clamp((t-bf.t0)/0.9,0,1)));
     bf.flapRate = 0.55;
     if (t - bf.t0 > (bf.showPhoto ? 9 : 5.5)){
-      if (bf.showPhoto){
-        petalMsg.classList.add('dropping');
-        clearTimeout(dropTimer);
-        dropTimer = setTimeout(() => { petalMsg.classList.remove('show','dropping','photo','big');
-                           petalMsg.style.transform = ''; }, 2900);
-      } else {
-        petalMsg.classList.add('dropping');
-        clearTimeout(dropTimer);
-        dropTimer = setTimeout(() => { petalMsg.classList.remove('show','dropping');
-                           petalMsg.style.transform = ''; }, 2900);
-        dropPetal = { x: butterflyScreen.x,
-                      y: butterflyScreen.y + innerHeight*0.10,
-                      t0: performance.now() , pw: petalMsg.offsetWidth||120, ph: petalMsg.offsetHeight||80};
-      }
+      dropCurrentPetal();
       bf.carry = false; bf.showPhoto = false;
       if (visitedFlowers.size >= 12 && !bf.heartDone){
         bf.heartDone = true;
@@ -1258,6 +1248,27 @@ function drawMosaic(){
   };
   if (img.complete && img.naturalWidth) build(); else img.onload = build;
 }
+function dropCurrentPetal(){
+  if (!petalMsg.classList.contains('show') ||
+      petalMsg.classList.contains('dropping')) return;
+  if (!petalSprite) petalSprite = makePetalSprite();
+  const clone = petalMsg.cloneNode(true);
+  clone.id = '';
+  clone.className = petalMsg.className + ' petalClone';
+  clone.style.cssText = petalMsg.style.cssText;
+  clone.style.width = (petalMsg.offsetWidth || 120) + 'px';
+  clone.style.backgroundImage = 'url(' + petalSprite.toDataURL() + ')';
+  clone.style.backgroundSize = '100% 100%';
+  clone.style.backgroundRepeat = 'no-repeat';
+  document.body.appendChild(clone);
+  void clone.offsetWidth; // start from the exact current pose, then fall
+  clone.classList.add('dropping');
+  setTimeout(() => clone.remove(), 3000);
+  clearTimeout(dropTimer);
+  petalMsg.classList.remove('show','dropping','photo','big');
+  petalMsg.innerHTML = '';
+  petalMsg.style.transform = '';
+}
 function fxFrame(now){
   fxCtx.clearRect(0,0,fx.width,fx.height);
   const nowS = performance.now()/1000;
@@ -1300,17 +1311,21 @@ function fxFrame(now){
     const cw = petalMsg.offsetWidth || 120, ch = petalMsg.offsetHeight || 80;
     const pw = cw*scale, ph = ch*scale;
     const sway = Math.sin(now/420)*pw*0.02;
+    const ang = bf.mode === 'present' ? 2.2*Math.sin(now/900)*Math.PI/180 : 0;
     fxCtx.save();
+    fxCtx.translate(cx+sway, top + ph/2);
+    fxCtx.rotate(ang);
+    fxCtx.drawImage(petalSprite, -pw/2, -ph/2, pw, ph);
     fxCtx.strokeStyle = 'rgba(30,26,44,.95)';
     fxCtx.lineWidth = 3.4*scale+1; fxCtx.lineCap = 'round';
     for (const sgn of [1,-1]){
       fxCtx.beginPath();
-      fxCtx.moveTo(cx + sgn*butterflyScreen.r*0.08, butterflyScreen.y + butterflyScreen.r*0.48);
-      fxCtx.quadraticCurveTo(cx + sway*0.5 + sgn*pw*0.18, top + ph*0.02,
-                             cx + sway + sgn*pw*0.22, top + ph*0.06);
+      fxCtx.moveTo(sgn*butterflyScreen.r*0.08 - sway,
+                   butterflyScreen.y + butterflyScreen.r*0.40 - (top + ph/2));
+      fxCtx.quadraticCurveTo(sgn*pw*0.16, -ph/2 - ph*0.03,
+                             sgn*pw*0.22, -ph/2 + ph*0.05);
       fxCtx.stroke();
     }
-    fxCtx.drawImage(petalSprite, cx+sway-pw/2, top, pw, ph);
     fxCtx.restore();
     if (bf.mode === 'present'){
       petalMsg.style.left = (cx+sway) + 'px';
@@ -1438,19 +1453,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (best >= 0){
-    if (petalMsg.classList.contains('show') && !petalMsg.classList.contains('dropping')){
-      const r = petalMsg.getBoundingClientRect();
-      dropPetal = null;
-      const clone = petalMsg.cloneNode(true);
-      clone.id = ''; clone.className = petalMsg.className + ' dropping';
-      clone.style.cssText = petalMsg.style.cssText;
-      if (petalSprite) clone.style.backgroundImage = 'url(' + petalSprite.toDataURL() + ')';
-      clone.style.backgroundSize = '100% 100%';
-      document.body.appendChild(clone);
-      setTimeout(() => clone.remove(), 3000);
-      petalMsg.classList.remove('show','photo','big');
-      petalMsg.innerHTML = '';
-    }
+    dropCurrentPetal();
     const th = tulipHeads[best];
     bf.flower = best;
     visitedFlowers.add(best);
@@ -1464,13 +1467,10 @@ canvas.addEventListener('pointerdown', e => {
   }
 });
 function dismissPhoto(){                          // fix 5: put the photo away on an outside tap
-  clearTimeout(dropTimer);
-  petalMsg.classList.remove('show','dropping','photo','big');
-  petalMsg.style.transform = '';
+  dropCurrentPetal();
   bf.showPhoto = false; bf.carry = false;
-  if (bf.mode !== 'orbit'){
-    bf.mode = 'orbit';
-    bf.pos = bfOrbitPos(sceneClock); bf.prev = [...bf.pos];
+  if (bf.mode === 'present' || bf.mode === 'deliver'){
+    bfFlyTo(bfOrbitPos(sceneClock), 1.6, 'return', sceneClock);
     bf.nextLand = sceneClock + 11 + Math.random()*7;
   }
 }
