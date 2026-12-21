@@ -67,24 +67,22 @@
   #petalMsg.show { opacity:1; }
   #petalMsg.photo { width:auto; }
   #petalMsg.photo img {
-    display:block; width:min(36vw,185px); height:min(27vh,240px); object-fit:cover;
-    border-radius:50% 50% 50% 50% / 64% 64% 36% 36%;
+    display:block; width:min(46vw,225px); height:auto; max-height:36vh; object-fit:contain;
+    border-radius:18px 34px 18px 34px;
     border:2px solid rgba(255,170,190,.8);
     box-shadow:0 0 0 6px rgba(255,112,146,.14), 0 0 38px rgba(255,112,146,.55);
-    transform:rotate(-2deg);
     animation:photoIn .9s cubic-bezier(.2,1.3,.3,1) both;
   }
   #petalMsg .photoWrap { position:relative; display:inline-block; }
   #petalMsg #mosaic {
     position:absolute; inset:0; width:100%; height:100%;
-    border-radius:50% 50% 50% 50% / 64% 64% 36% 36%;
-    transform:rotate(-2deg); pointer-events:none;
+    border-radius:18px 34px 18px 34px; pointer-events:none;
     animation:mosaicOut 2.6s ease 0.9s both;
   }
   @keyframes mosaicOut { from { opacity:1; } to { opacity:0; } }
   @keyframes photoIn {
-    from { opacity:0; transform:rotate(-7deg) scale(.72) translateY(16px); }
-    to { opacity:1; transform:rotate(-2deg) scale(1) translateY(0); }
+    from { opacity:0; transform:scale(.72) translateY(16px); }
+    to { opacity:1; transform:scale(1) translateY(0); }
   }
 </style>
 </head>
@@ -834,7 +832,7 @@ function bfUpdate(now, sec){
       bfFlyTo([h[0], h[1]+0.55, h[2]+0.35], 1.6, 'landGo', t);
     }
   } else if (bf.mode === 'landGo' || bf.mode === 'fetchGo' ||
-             bf.mode === 'deliver' || bf.mode === 'return'){
+             bf.mode === 'deliver' || bf.mode === 'return' || bf.mode === 'putBack'){
     if (bf.mode === 'deliver') bf.to = bfPresentPos(0); // track centre live, no snap
     const u = clamp((t - bf.t0)/bf.dur, 0, 1), e = easeIO(u);
     const arc = Math.sin(Math.PI*u) * (bf.mode === 'deliver' ? 0.55 : 0.38);
@@ -864,6 +862,9 @@ function bfUpdate(now, sec){
           petalMsg.classList.remove('photo');
         }
         petalMsg.classList.add('show');
+      } else if (bf.mode === 'putBack'){
+        bf.carry = false; bf.showPhoto = false;
+        bf.mode = 'orbit'; bf.nextLand = t + 11 + Math.random()*7;
       } else if (visitedFlowers.size >= 12 && !bf.heartDone){
         bf.heartDone = true; bf.mode = 'heart'; bf.t0 = t; bf.carry = false;
         petalMsg.textContent = 'كل الورد خلص… ولسه بحبك أكتر';
@@ -881,7 +882,8 @@ function bfUpdate(now, sec){
     bf.flapRate = 0.55;
     if (t - bf.t0 > (bf.showPhoto ? 9 : 5.5)){
       petalMsg.classList.remove('show');
-      bfFlyTo(bfOrbitPos(sec), 1.6, 'return', t);
+      const h = tulipHeads[bf.flower].head;
+      bfFlyTo([h[0], h[1]+0.55, h[2]+0.35], 1.5, 'putBack', t);
     }
   } else if (bf.mode === 'heart'){
     const u = clamp((t - bf.t0)/5.2, 0, 1);
@@ -1158,17 +1160,19 @@ function drawMosaic(){
   const img = petalMsg.querySelector('img'), cv = petalMsg.querySelector('#mosaic');
   if (!img || !cv) return;
   const build = () => {
-    const W = 360, H = 470; cv.width = W; cv.height = H;
+    const W = 360, H = Math.round(360*img.naturalHeight/img.naturalWidth);
+    cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
-    const off = document.createElement('canvas'); off.width = 36; off.height = 47;
+    const rows = Math.round(36*img.naturalHeight/img.naturalWidth);
+    const off = document.createElement('canvas'); off.width = 36; off.height = rows;
     const octx = off.getContext('2d');
-    octx.drawImage(img, 0, 0, 36, 47);
-    const data = octx.getImageData(0,0,36,47).data;
+    octx.drawImage(img, 0, 0, 36, rows);
+    const data = octx.getImageData(0,0,36,rows).data;
     ctx.fillStyle = '#160409'; ctx.fillRect(0,0,W,H);
     ctx.font = '700 11px ui-monospace, monospace';
     const word = 'tulip{bloom()}qoqo';
     let idx = 0;
-    for (let y = 0; y < 47; y++) for (let x = 0; x < 36; x++, idx++){
+    for (let y = 0; y < rows; y++) for (let x = 0; x < 36; x++, idx++){
       const o = (y*36+x)*4;
       ctx.fillStyle = 'rgb(' + data[o] + ',' + data[o+1] + ',' + data[o+2] + ')';
       ctx.fillText(word[idx % word.length], x*10, y*10+9);
