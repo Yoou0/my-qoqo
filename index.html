@@ -1519,9 +1519,9 @@ function frame(now){
     proj[o+7]=V20*nx + V21*ny + V22*nz;
     if (mat === TULIP_M && visitedItems.has(item)){
       const lum = 0.35*P_COL[i3] + 0.45*P_COL[i3+1] + 0.20*P_COL[i3+2];
-      proj[o+8]   = (P_COL[i3]*0.45 + lum*0.55) * 0.82;
-      proj[o+9]   = (P_COL[i3+1]*0.45 + lum*0.55) * 0.82;
-      proj[o+10]  = (P_COL[i3+2]*0.45 + lum*0.55) * 0.82;
+      proj[o+8]   = (P_COL[i3]*0.22 + lum*0.78) * 0.60;
+      proj[o+9]   = (P_COL[i3+1]*0.22 + lum*0.78) * 0.60;
+      proj[o+10]  = (P_COL[i3+2]*0.22 + lum*0.78) * 0.60;
     } else {
       proj[o+8]=P_COL[i3]; proj[o+9]=P_COL[i3+1]; proj[o+10]=P_COL[i3+2];
     }
