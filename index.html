@@ -67,7 +67,7 @@
   #petalMsg.show { opacity:1; }
   #petalMsg.photo { width:auto; }
   #petalMsg.photo img {
-    display:block; max-width:min(62vw,300px); max-height:38vh; width:auto; height:auto;
+    display:block; max-width:min(48vw,240px); max-height:30vh; width:auto; height:auto;
     border-radius:14px 44px 14px 44px; border:2px solid rgba(255,150,170,.65);
     box-shadow:0 0 34px rgba(255,112,146,.45);
   }
@@ -835,8 +835,8 @@ function bfUpdate(now, sec){
         bfFlyTo(bfPresentPos(0), 1.35, 'deliver', t);
       } else if (bf.mode === 'deliver'){
         bf.mode = 'present'; bf.t0 = t; bf.presentStart = performance.now()/1000;
-        if (FLOWER_PHOTOS[bf.flower]){
-          petalMsg.innerHTML = '<img src="' + FLOWER_PHOTOS[bf.flower] + '" alt="">';
+        if (bf.showPhoto){
+          petalMsg.innerHTML = '<img src="' + FLOWER_PHOTOS[0] + '" alt="">';
           petalMsg.classList.add('photo');
         } else {
           petalMsg.textContent = bf.msg;
@@ -858,7 +858,7 @@ function bfUpdate(now, sec){
   } else if (bf.mode === 'present'){
     bf.pos = bfPresentPos(0.07*Math.sin(t*2.6)*easeIO(clamp((t-bf.t0)/0.9,0,1)));
     bf.flapRate = 0.55;
-    if (t - bf.t0 > (FLOWER_PHOTOS[bf.flower] ? 9 : 5.5)){
+    if (t - bf.t0 > (bf.showPhoto ? 9 : 5.5)){
       petalMsg.classList.remove('show');
       bfFlyTo(bfOrbitPos(sec), 1.6, 'return', t);
     }
@@ -1274,6 +1274,7 @@ canvas.addEventListener('pointerdown', e => {
     bf.flower = best;
     visitedFlowers.add(best);
     bf.msg = FLOWER_MSGS[best % FLOWER_MSGS.length];
+    bf.showPhoto = visitedFlowers.size === 1; // example photo on first opened flower
     bf.carry = false;
     petalMsg.classList.remove('show');
     bfFlyTo([th.head[0], th.head[1]+0.42, th.head[2]+0.30], 1.15, 'fetchGo',
