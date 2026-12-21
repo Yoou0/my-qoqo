@@ -1302,7 +1302,7 @@ function fxFrame(now){
     const sway = Math.sin(now/420)*pw*0.02;
     fxCtx.save();
     fxCtx.strokeStyle = 'rgba(30,26,44,.95)';
-    fxCtx.lineWidth = 2.2*scale+0.6; fxCtx.lineCap = 'round';
+    fxCtx.lineWidth = 3.4*scale+1; fxCtx.lineCap = 'round';
     for (const sgn of [1,-1]){
       fxCtx.beginPath();
       fxCtx.moveTo(cx + sgn*butterflyScreen.r*0.08, butterflyScreen.y + butterflyScreen.r*0.48);
@@ -1442,7 +1442,13 @@ canvas.addEventListener('pointerdown', e => {
       const r = petalMsg.getBoundingClientRect();
       dropPetal = { x: r.left + r.width/2, y: r.top + r.height/2,
                     t0: performance.now(), pw: r.width, ph: r.height };
-      petalMsg.classList.add('dropping');
+      const clone = petalMsg.cloneNode(true);
+      clone.id = ''; clone.className = petalMsg.className + ' dropping';
+      clone.style.cssText = petalMsg.style.cssText;
+      document.body.appendChild(clone);
+      setTimeout(() => clone.remove(), 3000);
+      petalMsg.classList.remove('show','photo','big');
+      petalMsg.innerHTML = '';
     }
     const th = tulipHeads[best];
     bf.flower = best;
