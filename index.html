@@ -67,7 +67,7 @@
   #petalMsg, .petalClone {
     position:fixed; left:50%; top:56%; transform:translate(-50%,-50%);
     width:min(33vw,138px); text-align:center; font-family:Georgia,'Times New Roman','qoqo-ar','Noto Naskh Arabic',serif; font-style:italic; letter-spacing:0; white-space:normal; box-sizing:border-box; direction:rtl;
-    color:#fff5f7; font-size:19px; font-weight:800; line-height:1.65; pointer-events:none;
+    color:#fff5f7; font-size:16px; font-weight:500; letter-spacing:.02em; line-height:1.65; pointer-events:none;
     background:none; border:none; box-shadow:none;
     opacity:0; transition:opacity .55s ease;
     text-shadow:0 1px 3px rgba(120,10,40,.95), 0 0 14px rgba(255,112,146,.75);
@@ -939,7 +939,7 @@ function bfUpdate(now, sec){
         bf.mode = 'orbit'; bf.nextLand = t + 11 + Math.random()*7;
       } else if (visitedFlowers.size >= 12 && !bf.heartDone){
         bf.heartDone = true; bf.mode = 'heart'; bf.t0 = t; bf.carry = false;
-        petalMsg.textContent = 'كل الورد خلص… ولسه بحبك أكتر';
+        petalMsg.innerHTML = 'all the flowers are gone…<br>and I still love u more';
         later(() => petalMsg.classList.add('show'), 2600);
         later(() => petalMsg.classList.remove('show'), 8200);
       } else { bf.mode = 'orbit'; bf.carry = false; bf.nextLand = t + 11 + Math.random()*7; }
@@ -959,7 +959,7 @@ function bfUpdate(now, sec){
         bf.heartDone = true;
         later(() => {
           bf.mode = 'heart'; bf.t0 = bf.sceneT || 0;
-          petalMsg.textContent = 'كل الورد خلص… ولسه بحبك أكتر';
+          petalMsg.innerHTML = 'all the flowers are gone…<br>and I still love u more';
           petalMsg.classList.remove('dropping','photo');
           petalMsg.style.transform = '';
           petalMsg.style.left = '50%'; petalMsg.style.top = '30%';
