@@ -1476,8 +1476,11 @@ canvas.addEventListener('pointerdown', e => {
     DeviceOrientationEvent.requestPermission().catch(() => {});
   let best = -1, bestD = 1e9;
   tulipScreen.forEach((ts, i) => {
-    const d = Math.hypot(e.clientX - ts.x, e.clientY - ts.y);
-    if (d < ts.r && d < bestD){ bestD = d; best = i; }
+    const d = Math.hypot(e.clientX - ts.x, e.clientY - ts.y) +
+              (visitedFlowers.has(i) ? 60 : 0);
+    if (Math.hypot(e.clientX - ts.x, e.clientY - ts.y) < ts.r && d < bestD){
+      bestD = d; best = i;
+    }
   });
   if (best < 0 && petalMsg.classList.contains('photo') && petalMsg.classList.contains('show')){
     dismissPhoto(); return;                        // fix 5: a tap on empty sky puts the photo away
