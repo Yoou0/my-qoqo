@@ -833,7 +833,7 @@ const bf = { mode:'orbit', t0:0, from:null, to:null, flower:-1, msg:'',
              nextLand: 9, orbitBoost:1 };
 let bloomBoost = 0, bloomBoostT = 0, lastView = null;
 function bfPresentPos(bob){
-  const vx = 0, vy = -0.05 + (bob || 0), vz = 4.6;
+  const vx = 0, vy = 0.28 + (bob || 0), vz = 4.6;
   if (!lastView) return [vx, vy, vz];
   const V = lastView;
   return [V[0][0]*vx + V[1][0]*vy + V[2][0]*vz,
@@ -1365,6 +1365,15 @@ function fxFrame(now){
       petalMsg.style.transform =
         'translate(-50%,-50%) scale(' + (0.30 + 0.70*e).toFixed(3) + ')';
     }
+  }
+  if (bf.mode === 'present' && petalMsg.classList.contains('show')){
+    const r = petalMsg.getBoundingClientRect();
+    const a = now/1400, hx = 16*Math.pow(Math.sin(a),3)/17;
+    const hy = (13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/17;
+    particles.push({ x: r.left+r.width/2 + hx*r.width*0.85,
+      y: r.top+r.height/2 - hy*r.height*0.85,
+      vx:0, vy:-0.15, life:1, decay:0.012, size:2.5+Math.random()*2,
+      rot:0, vr:0, col:'#ff9eb5', kind:'spark' });
   }
   if (butterflyScreen.x > 0 && ++trailTick % 2 === 0){
     particles.push({ x: butterflyScreen.x + (Math.random()-0.5)*22,
