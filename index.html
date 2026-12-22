@@ -82,8 +82,8 @@
   .petalClone { pointer-events:none !important; }
   .petalClone .photoWrap, .petalClone.photo img { animation:none !important; }
   .petalClone #mosaic { display:none !important; }
-  #petalMsg.photo img, .petalClone.photo img { transition:width .55s cubic-bezier(.2,1.2,.3,1); }
-  #petalMsg.photo.big img, .petalClone.photo.big img { width:min(80vw,430px); }
+  #petalMsg.photo img, .petalClone.photo img { transition:width .55s cubic-bezier(.2,1.2,.3,1), max-width .55s cubic-bezier(.2,1.2,.3,1), max-height .55s cubic-bezier(.2,1.2,.3,1); }
+  #petalMsg.photo.big img, .petalClone.photo.big img { width:auto; max-width:min(84vw,430px); max-height:72dvh; }
   #petalMsg.photo img, .petalClone.photo img {
     display:block; width:min(25.5vw,139px); height:auto;
     border-radius:18px 34px 18px 34px;
@@ -1291,7 +1291,8 @@ function dropCurrentPetal(){
   clone.style.backgroundRepeat = 'no-repeat';
   document.body.appendChild(clone);
   void clone.offsetWidth; // start from the exact current pose, then fall
-  clone.classList.add('dropping');
+  clone.dataset.dropAt = performance.now();
+    clone.classList.add('dropping');
   setTimeout(() => clone.remove(), 3000);
   clearTimeout(dropTimer);
   petalMsg.classList.remove('show','dropping','photo','big');
@@ -1342,15 +1343,18 @@ function fxFrame(now){
     const sway = Math.sin(now/420)*pw*0.02;
     const ang = bf.mode === 'present' ? 2.2*Math.sin(now/900)*Math.PI/180 : 0;
     fxCtx.save();
-    fxCtx.translate(cx+sway, top + ph/2);
+    let centerY = top + ph/2;
+    if (bf.mode === 'present' && petalMsg.classList.contains('big'))
+      centerY = clamp(centerY, ph/2 + 10, innerHeight - ph/2 - 14);
+    fxCtx.translate(cx+sway, centerY);
     fxCtx.rotate(ang);
     fxCtx.drawImage(petalSprite, -pw/2, -ph/2, pw, ph);
     fxCtx.strokeStyle = 'rgba(30,26,44,.95)';
     fxCtx.lineWidth = 3.4*scale+1; fxCtx.lineCap = 'round';
     for (const sgn of [1,-1]){
       fxCtx.beginPath();
-      fxCtx.moveTo(sgn*butterflyScreen.r*0.08 - sway,
-                   butterflyScreen.y + butterflyScreen.r*0.40 - (top + ph/2));
+      fxCtx.moveTo(sgn*butterflyScreen.r*0.05 - sway,
+                   butterflyScreen.y + butterflyScreen.r*0.16 - centerY);
       fxCtx.quadraticCurveTo(sgn*pw*0.16, -ph/2 - ph*0.03,
                              sgn*pw*0.22, -ph/2 + ph*0.05);
       fxCtx.stroke();
@@ -1358,26 +1362,56 @@ function fxFrame(now){
     fxCtx.restore();
     if (bf.mode === 'present'){
       petalMsg.style.left = (cx+sway) + 'px';
-      petalMsg.style.top = (top + ph*0.52) + 'px';
+      petalMsg.style.top = centerY + 'px';
       petalMsg.style.transform = 'translate(-50%,-50%) rotate(' +
         (2.2*Math.sin(now/900)).toFixed(2) + 'deg)';
     } else if (bf.mode === 'deliver'){
       const u = clamp((performance.now()/1000 - (bf.deliverStart||0))/1.35, 0, 1);
       const e = u*u*(3-2*u);
       petalMsg.style.left = (cx+sway) + 'px';
-      petalMsg.style.top = (top + ph*0.52) + 'px';
+      petalMsg.style.top = centerY + 'px';
       petalMsg.style.transform =
         'translate(-50%,-50%) scale(' + (0.30 + 0.70*e).toFixed(3) + ')';
     }
   }
-  if (bf.mode === 'present' && petalMsg.classList.contains('show')){
-    const r = petalMsg.getBoundingClientRect();
-    const a = now/1400, hx = 16*Math.pow(Math.sin(a),3)/17;
-    const hy = (13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/17;
-    particles.push({ x: r.left+r.width/2 + hx*r.width*0.85,
-      y: r.top+r.height/2 - hy*r.height*0.85,
-      vx:0, vy:-0.15, life:1, decay:0.012, size:2.5+Math.random()*2,
-      rot:0, vr:0, col:'#ff9eb5', kind:'spark' });
+  {
+    let heartEl = null, heartAlpha = 0;
+    if (bf.mode === 'present' && petalMsg.classList.contains('show') &&
+        !petalMsg.classList.contains('big')){
+      heartEl = petalMsg;
+      const dur = bf.showPhoto ? 9 : 5.5;
+      const elapsed = (bf.sceneT || 0) - bf.t0;
+      heartAlpha = clamp(elapsed/1.1, 0, 1) * clamp((dur-elapsed)/0.8, 0, 1);
+    } else {
+      const clone = document.querySelector('.petalClone');
+      if (clone && !clone.classList.contains('big')){
+        const age = now - (+clone.dataset.dropAt || now);
+        if (age < 1400){ heartEl = clone; heartAlpha = 1 - age/1400; }
+      }
+    }
+    if (heartEl && heartAlpha > 0.01){
+      const r = heartEl.getBoundingClientRect();
+      if (r.width > 10 && r.height > 10){
+        const R = Math.min(Math.max(r.width, r.height)*0.60, innerWidth*0.44) *
+                  (1 + 0.018*Math.sin(now/700));
+        const hcx = r.left + r.width/2, hcy = r.top + r.height/2 - R*0.15;
+        fxCtx.save();
+        fxCtx.fillStyle = '#ff9eb5'; fxCtx.shadowColor = '#ff7092';
+        fxCtx.shadowBlur = 7;
+        for (let i = 0; i < 84; i++){
+          const a = i/84*TAU;
+          const hx = 16*Math.pow(Math.sin(a),3)/17;
+          const hy = (13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/17;
+          const tw = 0.30 + 0.70*(0.5 + 0.5*Math.sin(now/260 + i*1.7));
+          const sz = 1.6 + 1.7*tw;
+          fxCtx.globalAlpha = heartAlpha * (0.25 + 0.75*tw);
+          const x = hcx + hx*R, y = hcy - hy*R;
+          fxCtx.fillRect(x-sz*0.14, y-sz, sz*0.28, sz*2);
+          fxCtx.fillRect(x-sz, y-sz*0.14, sz*2, sz*0.28);
+        }
+        fxCtx.restore();
+      }
+    }
   }
   if (butterflyScreen.x > 0 && ++trailTick % 2 === 0){
     particles.push({ x: butterflyScreen.x + (Math.random()-0.5)*22,
@@ -1702,7 +1736,7 @@ function frame(now){
     const up = cross(ahead, side);
     const where = [bf.pos[0], bf.pos[1] - 0.05*beat, bf.pos[2]];
     const presentU = bf.mode === 'present' ? easeIO(clamp((seconds-bf.t0)/0.9,0,1)) : 0;
-    const bfScale = bf.mode === 'present' ? 1.30 + 0.25*presentU
+    const bfScale = bf.mode === 'present' ? 1.30 + 0.45*presentU
                   : bf.mode === 'deliver' ? 1.30 : 1;
     const place = (lx0, ly0, lz0) => { const lx=lx0*bfScale, ly=ly0*bfScale, lz=lz0*bfScale; return [
       where[0] + side[0]*lx + up[0]*ly + ahead[0]*lz,
