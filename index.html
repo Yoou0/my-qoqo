@@ -1431,7 +1431,6 @@ fetch(SONG).then(r => r.arrayBuffer()).then(b => {
 function playSong(){
   if (songSrc) return;
   if (!songCtx) songCtx = new (window.AudioContext || window.webkitAudioContext)();
-  songCtx.resume();
   const start = () => {
     if (songSrc || !songBuf) return;
     songSrc = songCtx.createBufferSource();
@@ -1440,7 +1439,7 @@ function playSong(){
     songSrc.connect(g); g.connect(songCtx.destination);
     songSrc.start();
   };
-  if (songBuf) start();
+  if (songBuf) songCtx.resume().then(start);
   else fetch(SONG).then(r => r.arrayBuffer())
     .then(b => songCtx.decodeAudioData(b))
     .then(buf => { songBuf = buf; start(); }).catch(()=>{});
