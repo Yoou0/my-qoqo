@@ -1431,6 +1431,10 @@ let songWanted = false;
 function playSong(){
   songWanted = true;
   if (songEl.paused){
+    const fade = setInterval(() => {
+      songEl.volume = Math.min(0.32, songEl.volume + 0.02);
+      if (songEl.volume >= 0.32) clearInterval(fade);
+    }, 200);
     const p = songEl.play();
     if (p && p.catch) p.catch(() => { /* next event of the same tap retries */ });
   }
