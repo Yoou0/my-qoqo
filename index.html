@@ -1597,6 +1597,23 @@ function replayAll(){
   visitedFlowers.clear(); visitedItems.clear(); photoCounter = 0;
 }
 canvas.addEventListener('dblclick', replayAll);
+// manual double-tap reset: iOS Safari never fires dblclick from touch, so
+// detect two quick taps ourselves (photo not open, per his rule)
+let lastSkyTapT = 0, lastSkyTapX = 0, lastSkyTapY = 0;
+addEventListener('pointerdown', e => {
+  if (e.target !== canvas && e.target !== petalMsg) return;
+  const photoOpen = petalMsg.classList.contains('photo') && petalMsg.classList.contains('show');
+  const now = performance.now();
+  if (!photoOpen &&
+      now - lastSkyTapT < 500 &&
+      Math.hypot(e.clientX - lastSkyTapX, e.clientY - lastSkyTapY) < 60){
+    lastSkyTapT = 0;
+    replayAll();
+    return;
+  }
+  lastSkyTapT = !photoOpen ? now : 0;
+  lastSkyTapX = e.clientX; lastSkyTapY = e.clientY;
+}, true);   // capture: read photo state before the flower handler dismisses it
 let lastDraw = 0, sceneClock = 0, lastNow = 0;
 const buf = {};
 function getBuf(total){
