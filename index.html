@@ -1462,17 +1462,42 @@ songEl.preload = 'auto'; songEl.setAttribute('playsinline','');
 document.body.appendChild(songEl);
 songEl.load();   // decode/buffer now, so the very first tap only has to press play
 let songWanted = false;
+let songCtx = null, songGain = null;
+function routeSongQuiet(){
+  // iOS Safari ignores audio.volume (hardware buttons own it), so the quiet
+  // level has to come from a Web Audio gain node or the song plays full blast
+  // on iPhone. Route once, inside the first tap gesture; fall back to the
+  // element volume fade if Web Audio is unavailable.
+  if (songGain) { if (songCtx.state === 'suspended') songCtx.resume(); return true; }
+  try {
+    const AC = new (window.AudioContext || window.webkitAudioContext)();
+    const srcNode = AC.createMediaElementSource(songEl);
+    const g = AC.createGain(); g.gain.value = 0.0;
+    srcNode.connect(g); g.connect(AC.destination);
+    songCtx = AC; songGain = g;
+    songEl.volume = 1.0;   // the gain node is the volume now, don't double-dim
+    if (AC.state === 'suspended') AC.resume();
+    g.gain.linearRampToValueAtTime(0.32, AC.currentTime + 3.2);
+    return true;
+  } catch (e) { songCtx = null; songGain = null; return false; }
+}
 function playSong(){
   songWanted = true;
   if (songEl.paused){
-    const fade = setInterval(() => {
-      songEl.volume = Math.min(0.32, songEl.volume + 0.02);
-      if (songEl.volume >= 0.32) clearInterval(fade);
-    }, 200);
+    if (!routeSongQuiet()){
+      const fade = setInterval(() => {
+        songEl.volume = Math.min(0.32, songEl.volume + 0.02);
+        if (songEl.volume >= 0.32) clearInterval(fade);
+      }, 200);
+    }
     const p = songEl.play();
     if (p && p.catch) p.catch(() => { /* next event of the same tap retries */ });
+  } else if (songCtx && songCtx.state === 'suspended'){
+    songCtx.resume();
   }
 }
+window.__qoqoSong = { el: songEl, gain: () => songGain ? songGain.gain.value : null,
+                      ctxState: () => songCtx ? songCtx.state : null };
 addEventListener('touchstart', playSong, {capture:true, passive:true});
 addEventListener('pointerdown', playSong, true);
 addEventListener('touchend', playSong, true);
