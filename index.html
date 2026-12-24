@@ -697,7 +697,7 @@ function itemStates(t, phase){
 
 // ---------------- layout ----------------
 let W=0, H=0, DPR=1, cellW=4, cellH=7, cols=0, rows=0, focal=1000, cx0=0, cy0=0;
-let glyphMasks = {}, maskW = 0, maskH = 0, grainCanvas = null, grainPattern = null, fgImg = null, fg32 = null;
+let glyphMasks = {}, maskW = 0, maskH = 0, fgImg = null, fg32 = null;
 function resize(){
   DPR = Math.min(devicePixelRatio || 1, typeof dprCap === 'number' ? dprCap : 2);
   W = innerWidth; H = innerHeight;
@@ -720,16 +720,6 @@ function resize(){
 function makeBackground(){
   fgImg = new ImageData(canvas.width, canvas.height);
   fg32 = new Uint32Array(fgImg.data.buffer);
-  grainCanvas = document.createElement('canvas');
-  grainCanvas.width = grainCanvas.height = 180;
-  const gctx = grainCanvas.getContext('2d');
-  const gimg = gctx.createImageData(180,180);
-  for (let i = 0; i < gimg.data.length; i += 4){
-    const v = 140 + Math.random()*115;
-    gimg.data[i] = v; gimg.data[i+1] = v*0.88; gimg.data[i+2] = v*0.72;
-    gimg.data[i+3] = Math.random()*70;
-  }
-  gctx.putImageData(gimg,0,0);
 }
 function makeGlyphs(){
   maskW = Math.max(3, Math.round(cellW));
@@ -866,6 +856,23 @@ function bfOrbitPos(sec){
           2.05 + 0.85*Math.cos(orbit) + 0.5*early];
 }
 const easeIO = u => u*u*(3-2*u);
+function bfHeartPos(u){
+  const a = u*TAU - Math.PI/2;
+  const hx = 16*Math.pow(Math.sin(a),3)/17;
+  const hy = (13*Math.cos(a) - 5*Math.cos(2*a) - 2*Math.cos(3*a) - Math.cos(4*a))/17;
+  return [hx*2.5, 2.15 + hy*2.1, 2.6];
+}
+function showFinaleText(){
+  petalMsg.dataset.finale = '1';
+  petalMsg.innerHTML = 'all the flowers are gone…<br>and I still love u more';
+  petalMsg.classList.remove('dropping','photo','big');
+  petalMsg.style.transform = '';
+  petalMsg.style.left = '50%'; petalMsg.style.top = '30%';
+  petalMsg.classList.add('show');
+}
+function hideFinaleText(){
+  if (petalMsg.dataset.finale) petalMsg.classList.remove('show');
+}
 function bfFlyTo(to, dur, mode, now){
   bf.from = [...bf.pos]; bf.to = to; bf.t0 = now; bf.dur = dur; bf.mode = mode;
 }
@@ -884,15 +891,14 @@ function bfUpdate(now, sec){
     bf.flapRate = 1;
     if (performance.now()/1000 - lastTouchT > 45 && sec > INTRO){
       bfFlyTo(bfMoonPos(), 2.6, 'moonGo', t);
-    }
-    if (sec > INTRO && t > bf.nextLand && tulipHeads.length){
+    } else if (sec > INTRO && t > bf.nextLand && tulipHeads.length){
       const i = (Math.random()*tulipHeads.length)|0;
       const h = tulipHeads[i].head;
       bf.flower = i;
       bfFlyTo([h[0], h[1]+0.55, h[2]+0.35], 1.6, 'landGo', t);
     }
   } else if (bf.mode === 'landGo' || bf.mode === 'fetchGo' ||
-             bf.mode === 'deliver' || bf.mode === 'return' || bf.mode === 'putBack' || bf.mode === 'moonGo' || bf.mode === 'chase'){
+             bf.mode === 'deliver' || bf.mode === 'return' || bf.mode === 'putBack' || bf.mode === 'moonGo' || bf.mode === 'chase' || bf.mode === 'heartGo'){
     if (bf.mode === 'deliver') bf.to = bfPresentPos(0); // track centre live, no snap
     if (bf.mode === 'moonGo') bf.to = bfMoonPos(); // track the moon live
     const u = clamp((t - bf.t0)/bf.dur, 0, 1), e = easeIO(u);
@@ -909,6 +915,7 @@ function bfUpdate(now, sec){
       else if (bf.mode === 'fetchGo'){
         bf.carry = true;
         bf.deliverStart = performance.now()/1000;
+        delete petalMsg.dataset.finale;
         if (bf.showPhoto){
           petalMsg.innerHTML = '<div class="photoWrap"><img src="' + FLOWER_PHOTOS[(photoCounter++) % FLOWER_PHOTOS.length] +
             '" alt=""><canvas id="mosaic"></canvas></div>';
@@ -937,11 +944,13 @@ function bfUpdate(now, sec){
       } else if (bf.mode === 'putBack'){
         bf.carry = false; bf.showPhoto = false;
         bf.mode = 'orbit'; bf.nextLand = t + 11 + Math.random()*7;
+      } else if (bf.mode === 'heartGo'){
+        bf.mode = 'heart'; bf.t0 = t;
       } else if (visitedFlowers.size >= 12 && !bf.heartDone){
-        bf.heartDone = true; bf.mode = 'heart'; bf.t0 = t; bf.carry = false;
-        petalMsg.innerHTML = 'all the flowers are gone…<br>and I still love u more';
-        later(() => petalMsg.classList.add('show'), 2600);
-        later(() => petalMsg.classList.remove('show'), 8200);
+        bf.heartDone = true; bf.carry = false;
+        bfFlyTo(bfHeartPos(0), 1.4, 'heartGo', t);
+        later(showFinaleText, 2600);
+        later(hideFinaleText, 8200);
       } else { bf.mode = 'orbit'; bf.carry = false; bf.nextLand = t + 11 + Math.random()*7; }
     }
   } else if (bf.mode === 'landed'){
@@ -952,19 +961,23 @@ function bfUpdate(now, sec){
   } else if (bf.mode === 'present'){
     bf.pos = bfPresentPos(0.07*Math.sin(t*2.6)*easeIO(clamp((t-bf.t0)/0.9,0,1)));
     bf.flapRate = 0.55;
+    // an enlarged photo stays up while she is looking at it
+    if (bf.showPhoto && petalMsg.classList.contains('big') && t - bf.t0 > 6)
+      bf.t0 = t - 6;
     if (t - bf.t0 > (bf.showPhoto ? 9 : 5.5)){
       dropCurrentPetal();
       bf.carry = false; bf.showPhoto = false;
       if (visitedFlowers.size >= 12 && !bf.heartDone){
-        bf.heartDone = true;
+        bf.heartDone = true; bf.finalePending = true;
         later(() => {
-          bf.mode = 'heart'; bf.t0 = bf.sceneT || 0;
-          petalMsg.innerHTML = 'all the flowers are gone…<br>and I still love u more';
-          petalMsg.classList.remove('dropping','photo');
-          petalMsg.style.transform = '';
-          petalMsg.style.left = '50%'; petalMsg.style.top = '30%';
-          petalMsg.classList.add('show');
-          later(() => petalMsg.classList.remove('show'), 5600);
+          bf.finalePending = false;
+          // she tapped another flower meanwhile: finale re-arms for later
+          if (bf.mode === 'fetchGo' || bf.mode === 'deliver' || bf.mode === 'present'){
+            bf.heartDone = false; return;
+          }
+          bfFlyTo(bfHeartPos(0), 1.4, 'heartGo', bf.sceneT || 0);
+          showFinaleText();
+          later(hideFinaleText, 7000);
         }, 2900);
         bfFlyTo(bfOrbitPos(sec), 1.6, 'return', t); bf.nextLand = t + 30;
       } else {
@@ -974,10 +987,7 @@ function bfUpdate(now, sec){
     }
   } else if (bf.mode === 'heart'){
     const u = clamp((t - bf.t0)/5.2, 0, 1);
-    const a = u*TAU - Math.PI/2;
-    const hx = 16*Math.pow(Math.sin(a),3)/17;
-    const hy = (13*Math.cos(a) - 5*Math.cos(2*a) - 2*Math.cos(3*a) - Math.cos(4*a))/17;
-    bf.pos = [hx*2.5, 2.15 + hy*2.1, 2.6];
+    bf.pos = bfHeartPos(u);
     bf.flapRate = 1.35;
     if (u >= 1){ bfFlyTo(bfOrbitPos(sec + 1.6), 1.6, 'return', t); bf.nextLand = t + 13; }
   } else if (bf.mode === 'sleep'){
@@ -1041,7 +1051,10 @@ const moonSeas = Array.from({length: 26}, () => ({
   x: (Math.random()*2-1)*0.72, y: (Math.random()*2-1)*0.72,
   r: 0.10 + Math.random()*0.30, a: 0.10 + Math.random()*0.22 }));
 function sizeSky(){
-  sky.width = innerWidth; sky.height = innerHeight;
+  const d = Math.min(devicePixelRatio || 1, 2.2);
+  sky.width = Math.round(innerWidth*d); sky.height = Math.round(innerHeight*d);
+  sky.style.width = innerWidth+'px'; sky.style.height = innerHeight+'px';
+  skyCtx.setTransform(d,0,0,d,0,0);
 }
 sizeSky(); addEventListener('resize', sizeSky);
 let moonTex = null;
@@ -1130,7 +1143,7 @@ function makeMoonTexture(S){
   return c;
 }
 function drawSky(now, introT){
-  const W = sky.width, H = sky.height, t = now/1000;
+  const W = innerWidth, H = innerHeight, t = now/1000;
   skyCtx.clearRect(0,0,W,H);
   skyCtx.fillStyle = '#000';
   skyCtx.fillRect(0,0,W,H);
@@ -1143,7 +1156,7 @@ function drawSky(now, introT){
   grad.addColorStop(0.45, 'rgba(226,150,160,'+(0.055*glow).toFixed(3)+')');
   grad.addColorStop(1, 'rgba(226,150,160,0)');
   skyCtx.fillStyle = grad;
-  skyCtx.fillRect(0,0,W,H);
+  skyCtx.fillRect(mx-R*2.6, my-R*2.6, R*5.2, R*5.2);
   // real moon: pre-rendered texture (maria, craters, noise) + faint code glyphs
   {
     if (!moonTex) moonTex = makeMoonTexture(512);
@@ -1203,24 +1216,17 @@ function drawSky(now, introT){
 // touch burst: hearts, petals, sparkles
 const fx = document.getElementById('fx'), fxCtx = fx.getContext('2d');
 let particles = [], fxRunning = false;
-function sizeFx(){ fx.width = innerWidth; fx.height = innerHeight; }
+function sizeFx(){
+  const d = Math.min(devicePixelRatio || 1, 2.2);
+  fx.width = Math.round(innerWidth*d); fx.height = Math.round(innerHeight*d);
+  fx.style.width = innerWidth+'px'; fx.style.height = innerHeight+'px';
+  fxCtx.setTransform(d,0,0,d,0,0);
+}
 sizeFx(); addEventListener('resize', sizeFx);
 requestAnimationFrame(fxFrame); fxRunning = true;
-function burst(x, y, n){
-  const cols = ['#ff8fab','#ff7092','#ffb3c2','#fb5e86','#ffd9dc'];
-  for (let i = 0; i < n; i++){
-    const a = Math.random()*TAU, sp = 0.4 + Math.random()*2.2;
-    particles.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 1.6,
-      life: 1, decay: 0.008 + Math.random()*0.012,
-      size: 5 + Math.random()*11, rot: Math.random()*TAU, vr: (Math.random()-0.5)*0.12,
-      col: cols[(Math.random()*cols.length)|0],
-      kind: Math.random() < 0.55 ? 'heart' : (Math.random() < 0.6 ? 'petal' : 'spark') });
-  }
-  if (!fxRunning){ fxRunning = true; requestAnimationFrame(fxFrame); }
-}
 let butterflyScreen = { x: -999, y: -999, r: 44 };
 let trailTick = 0;
-let petalSprite = null, dropPetal = null;
+let petalSprite = null, petalSpriteURL = null;
 function makePetalSprite(){
   const W = 720, H = 446;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -1286,7 +1292,8 @@ function dropCurrentPetal(){
   clone.className = petalMsg.className + ' petalClone';
   clone.style.cssText = petalMsg.style.cssText;
   clone.style.width = (petalMsg.offsetWidth || 120) + 'px';
-  clone.style.backgroundImage = 'url(' + petalSprite.toDataURL() + ')';
+  if (!petalSpriteURL) petalSpriteURL = petalSprite.toDataURL();
+  clone.style.backgroundImage = 'url(' + petalSpriteURL + ')';
   clone.style.backgroundSize = '100% 100%';
   clone.style.backgroundRepeat = 'no-repeat';
   document.body.appendChild(clone);
@@ -1300,9 +1307,10 @@ function dropCurrentPetal(){
   petalMsg.style.transform = '';
 }
 function fxFrame(now){
-  fxCtx.clearRect(0,0,fx.width,fx.height);
+  fxCtx.clearRect(0,0,innerWidth,innerHeight);
   const nowS = performance.now()/1000;
-  if (!shootStar && nowS > nextShoot && bf.mode === 'orbit'){
+  if (!shootStar && nowS > nextShoot && bf.mode === 'orbit' &&
+      (bf.sceneT || 0) > INTRO && !bf.finalePending){
     shootStar = { x: innerWidth*0.85, y: innerHeight*0.10, t0: nowS };
     bfFlyTo(bfScreenPos(innerWidth*0.78, innerHeight*0.13, 2.2), 1.4, 'chase', bf.sceneT || 0);
   }
@@ -1317,20 +1325,6 @@ function fxFrame(now){
       fxCtx.beginPath(); fxCtx.moveTo(x, y); fxCtx.lineTo(x + 90, y - 36); fxCtx.stroke();
     }
   }
-  if (dropPetal){
-    const u = clamp((now - dropPetal.t0)/2800, 0, 1);
-    const e = u*u;
-    const pw = (dropPetal.pw||150)*(1-0.78*e), ph = (dropPetal.ph||110)*(1-0.78*e);
-    const x = dropPetal.x + Math.sin(u*9)*innerWidth*0.05*(1-u);
-    const y = dropPetal.y + e*(innerHeight - dropPetal.y + ph);
-    fxCtx.save();
-    fxCtx.globalAlpha = 1-u*u;
-    fxCtx.translate(x, y);
-    fxCtx.rotate(Math.sin(u*7)*0.35);
-    if (petalSprite) fxCtx.drawImage(petalSprite, -pw/2, -ph/2, pw, ph);
-    fxCtx.restore();
-    if (u >= 1) dropPetal = null;
-  }
   if (bf.carry && butterflyScreen.x > 0){
     if (!petalSprite) petalSprite = makePetalSprite();
     const cx = butterflyScreen.x, top = butterflyScreen.y + butterflyScreen.r*0.62;
@@ -1344,7 +1338,7 @@ function fxFrame(now){
     const ang = bf.mode === 'present' ? 2.2*Math.sin(now/900)*Math.PI/180 : 0;
     fxCtx.save();
     let centerY = top + ph/2;
-    if (bf.mode === 'present' && petalMsg.classList.contains('big'))
+    if ((bf.mode === 'present' || bf.mode === 'deliver') && ph + 24 < innerHeight)
       centerY = clamp(centerY, ph/2 + 10, innerHeight - ph/2 - 14);
     fxCtx.translate(cx+sway, centerY);
     fxCtx.rotate(ang);
@@ -1451,7 +1445,6 @@ function fxFrame(now){
   requestAnimationFrame(fxFrame);
 }
 // calm ambient music (placeholder until his track) — soft arpeggio, starts on first touch
-let audioStarted = false, audioCtx = null, audioMaster = null;
 const visitedFlowers = new Set();
 const visitedItems = new Set();
 let photoCounter = 0, dropTimer = null;
@@ -1498,49 +1491,27 @@ function playSong(){
 }
 window.__qoqoSong = { el: songEl, gain: () => songGain ? songGain.gain.value : null,
                       ctxState: () => songCtx ? songCtx.state : null };
+let songWasPlaying = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden){
+    songWasPlaying = songWanted && !songEl.paused;
+    if (songWasPlaying) songEl.pause();
+  } else if (songWasPlaying){
+    songWasPlaying = false;
+    playSong();
+  }
+});
 addEventListener('touchstart', playSong, {capture:true, passive:true});
 addEventListener('pointerdown', playSong, true);
 addEventListener('touchend', playSong, true);
 addEventListener('click', playSong, true);
-function startMusic(){
-  playSong(); return;
-  if (audioStarted) return; audioStarted = true;
-  try {
-    const AC = new (window.AudioContext || window.webkitAudioContext)();
-    audioCtx = AC;
-    const master = AC.createGain(); master.gain.value = 0.0;
-    audioMaster = master;
-    master.connect(AC.destination);
-    master.gain.linearRampToValueAtTime(0.11, AC.currentTime + 2.5);
-    const delay = AC.createDelay(1); delay.delayTime.value = 0.42;
-    const fb = AC.createGain(); fb.gain.value = 0.35;
-    const wet = AC.createGain(); wet.gain.value = 0.35;
-    delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(master);
-    const chords = [[220,261.6,329.6,392],[174.6,220,261.6,349.2],
-                    [196,246.9,293.7,392],[164.8,220,261.6,329.6]];
-    let step = 0;
-    const note = () => {
-      const chord = chords[Math.floor(step/8) % chords.length];
-      const f = chord[step % 4] * (step % 8 >= 4 ? 2 : 1);
-      const o = AC.createOscillator(), g = AC.createGain();
-      o.type = 'sine'; o.frequency.value = f;
-      const t0 = AC.currentTime;
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(0.5, t0 + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8);
-      o.connect(g); g.connect(master); g.connect(delay);
-      o.start(t0); o.stop(t0 + 3);
-      step++;
-      setTimeout(note, 620);
-    };
-    note();
-  } catch (e) { /* music is optional */ }
-}
+function startMusic(){ playSong(); }
 let lastFlapSound = 0;
 function wingSound(now){
-  if (!audioCtx || now - lastFlapSound < 340) return;
+  if (!songCtx || !songGain || songCtx.state !== 'running' ||
+      now - lastFlapSound < 340) return;
   lastFlapSound = now;
-  const AC = audioCtx, t0 = AC.currentTime;
+  const AC = songCtx, t0 = AC.currentTime;
   const buf = AC.createBuffer(1, AC.sampleRate*0.12, AC.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < data.length; i++)
@@ -1549,16 +1520,20 @@ function wingSound(now){
   const filter = AC.createBiquadFilter();
   filter.type = 'bandpass'; filter.frequency.value = 900; filter.Q.value = 0.8;
   const g = AC.createGain();
-  g.gain.setValueAtTime(0.16, t0);
+  g.gain.setValueAtTime(0.06, t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
-  src.connect(filter); filter.connect(g); g.connect(audioMaster);
+  src.connect(filter); filter.connect(g); g.connect(songGain);
   src.start(t0);
 }
+let resetTapAt = 0, orientAsked = false;
 canvas.addEventListener('pointerdown', e => {
+  if (performance.now() - resetTapAt < 80) return;  // this tap just reset the page
   startMusic();
-  if (typeof DeviceOrientationEvent !== 'undefined' &&
-      typeof DeviceOrientationEvent.requestPermission === 'function')
+  if (!orientAsked && typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function'){
+    orientAsked = true;
     DeviceOrientationEvent.requestPermission().catch(() => {});
+  }
   let best = -1, bestD = 1e9;
   tulipScreen.forEach((ts, i) => {
     const d = Math.hypot(e.clientX - ts.x, e.clientY - ts.y) +
@@ -1567,8 +1542,9 @@ canvas.addEventListener('pointerdown', e => {
       bestD = d; best = i;
     }
   });
-  if (best < 0 && petalMsg.classList.contains('photo') && petalMsg.classList.contains('show')){
-    dismissPhoto(); return;                        // fix 5: a tap on empty sky puts the photo away
+  if (best < 0 && petalMsg.classList.contains('show') &&
+      (bf.mode === 'present' || bf.mode === 'deliver')){
+    dismissPhoto(); return;   // a tap on empty sky puts the petal away, photo or message
   }
   if (best < 0 && (bf.mode === 'orbit' || bf.mode === 'landed') &&
       Math.hypot(e.clientX - butterflyScreen.x, e.clientY - butterflyScreen.y) < butterflyScreen.r * 0.6){
@@ -1577,6 +1553,10 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (best >= 0){
+    if (bf.finalePending){       // she chose another flower: finale waits its turn
+      bf.finalePending = false; bf.heartDone = false;
+      finaleTimers.forEach(clearTimeout); finaleTimers = [];
+    }
     dropCurrentPetal();
     const th = tulipHeads[best];
     bf.flower = best;
@@ -1606,19 +1586,25 @@ function captionTopCSS(){
 }
 function replayAll(){
   finaleTimers.forEach(clearTimeout); finaleTimers = [];
+  clearTimeout(dropTimer);
   document.querySelectorAll('.petalClone').forEach(c => c.remove());
+  particles = [];
+  shootStar = null; nextShoot = performance.now()/1000 + 30;
+  lastTouchT = performance.now()/1000;
   start = performance.now(); sceneClock = 0; caption.classList.remove('show');
   petalMsg.classList.remove('show','photo','big','dropping');
+  delete petalMsg.dataset.finale;
   petalMsg.style.transition = 'none';
   petalMsg.style.opacity = '0';
   petalMsg.innerHTML = '';
   petalMsg.style.transform = '';
+  petalMsg.style.left = ''; petalMsg.style.top = '';
   requestAnimationFrame(() => { petalMsg.style.transition = '';
                                 petalMsg.style.opacity = ''; });
   bf.mode = 'orbit'; bf.carry = false; bf.showPhoto = false;
+  bf.flower = -1; bf.msg = ''; bf.finalePending = false;
   bf.pos = bfOrbitPos(0); bf.prev = [...bf.pos];
   bf.heartDone = false; bf.nextLand = 14; bf.orbitBoost = 1; bf.orbitOff = 0;
-  dropPetal = null;
   visitedFlowers.clear(); visitedItems.clear(); photoCounter = 0;
 }
 canvas.addEventListener('dblclick', replayAll);
@@ -1633,6 +1619,7 @@ addEventListener('pointerdown', e => {
       now - lastSkyTapT < 500 &&
       Math.hypot(e.clientX - lastSkyTapX, e.clientY - lastSkyTapY) < 60){
     lastSkyTapT = 0;
+    resetTapAt = now;
     replayAll();
     return;
   }
